@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Lý Chấm Công CS Miền Nam</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-badge">CC</div>
+        <div>
+          <h1>Quản Lý Chấm Công CS Miền Nam</h1>
+          <div class="subtitle-row">
+            <span id="sheetTitleBadge" class="meta-pill">Đang kết nối Google Sheets...</span>
+            <span id="authStatusBadge" class="status-pill status-loading">Đang xác thực Service Account</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="sheet-select-wrap">
+          <label for="sheetSelect">Sheet dữ liệu:</label>
+          <select id="sheetSelect" title="Chọn sheet tháng cần lọc & chỉnh sửa"></select>
+        </div>
+        <button id="btnRefresh" class="btn btn-secondary" title="Tải lại dữ liệu mới nhất từ Google Sheets">
+          ↻ Tải lại
+        </button>
+        <button id="btnAddRow" class="btn btn-primary">
+          + Thêm dòng
+        </button>
+        <button id="btnSettings" class="btn btn-ghost" title="Cài đặt Service Account & Spreadsheet ID">
+          ⚙ Cài đặt
+        </button>
+      </div>
+    </header>
+
+    <!-- Filter Controls -->
+    <section class="card filter-panel">
+      <div class="filter-row">
+        <div class="filter-group filter-emp">
+          <label for="filterEmployee">Nhân sự</label>
+          <select id="filterEmployee">
+            <option value="">-- Tất cả nhân sự --</option>
+          </select>
+        </div>
+
+        <div class="filter-group filter-area">
+          <label for="filterArea">Khu vực / CN</label>
+          <select id="filterArea">
+            <option value="">Tất cả khu vực</option>
+          </select>
+        </div>
+
+        <div class="filter-group filter-day">
+          <label for="filterDay">Ngày</label>
+          <select id="filterDay">
+            <option value="">Tất cả ngày</option>
+          </select>
+        </div>
+
+        <div class="filter-group filter-search">
+          <label for="filterSearch">Tìm kiếm nhanh (Ghi chú, Check, Giải trình...)</label>
+          <input id="filterSearch" type="text" placeholder="VD: xin về sớm, họp, kẹt xe, trống, thiếu giờ..." />
+        </div>
+
+        <div class="filter-group filter-reset">
+          <label>&nbsp;</label>
+          <button id="btnClearFilters" class="btn btn-ghost">Xóa lọc</button>
+        </div>
+      </div>
+
+      <div class="chips-bar">
+        <span class="chips-label">Lọc nhanh:</span>
+        <div id="quickChips" class="chips-list">
+          <button class="chip active" data-mode="all">Tất cả (<span data-count="all">0</span>)</button>
+          <button class="chip chip-highlight" data-mode="off_leave">🗓️ Ngày nghỉ & Phép (<span data-count="off_leave">0</span>)</button>
+          <button class="chip chip-highlight" data-mode="has_off" title="Gồm tất cả dòng có tính ngày OFF: OFF (1), X/2 (0.5), P/2 (0.5), U/2 (0.5)">📌 Lọc ngày OFF (OFF, X/2, P/2, U/2) (<span data-count="has_off">0</span>)</button>
+          <button class="chip" data-mode="only_off">Chỉ OFF (<span data-count="only_off">0</span>)</button>
+          <button class="chip" data-mode="only_leave">Nghỉ Phép P/XP/P2 (<span data-count="only_leave">0</span>)</button>
+          <button class="chip" data-mode="only_half">Nửa ngày X/2, XP, XU (<span data-count="only_half">0</span>)</button>
+          <button class="chip" data-mode="only_work">Đi làm đủ X (<span data-count="only_work">0</span>)</button>
+          <button class="chip" data-mode="late_early">⏰ Có Đi muộn / Về sớm (<span data-count="late_early">0</span>)</button>
+          <button class="chip" data-mode="has_note">📝 Có Ghi chú (<span data-count="has_note">0</span>)</button>
+          <button class="chip" data-mode="check_warn">⚠️ Check cảnh báo (<span data-count="check_warn">0</span>)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary Cards -->
+    <section class="summary-grid">
+      <div class="stat-card">
+        <div class="stat-label">Dòng đang hiển thị</div>
+        <div id="statRows" class="stat-value">0</div>
+        <div id="statRowsSub" class="stat-sub">trên tổng 0 dòng</div>
+      </div>
+      <div class="stat-card stat-green">
+        <div class="stat-label">Tổng công (X, X/2...)</div>
+        <div id="statWork" class="stat-value">0</div>
+        <div id="statWorkSub" class="stat-sub">ngày công thực tế</div>
+      </div>
+      <div class="stat-card stat-blue">
+        <div class="stat-label">Nghỉ Phép (P, XP...)</div>
+        <div id="statLeave" class="stat-value">0</div>
+        <div id="statLeaveSub" class="stat-sub">ngày phép</div>
+      </div>
+      <div class="stat-card stat-rose">
+        <div class="stat-label">Nghỉ OFF (gồm 0.5 X/2)</div>
+        <div id="statOff" class="stat-value">0</div>
+        <div id="statOffSub" class="stat-sub">ngày OFF</div>
+      </div>
+      <div class="stat-card stat-amber">
+        <div class="stat-label">Phạt Đi muộn / Về sớm</div>
+        <div id="statPenalty" class="stat-value">0p</div>
+        <div id="statPenaltySub" class="stat-sub">0 lần muộn • 0 lần sớm</div>
+      </div>
+      <div class="stat-card stat-action">
+        <div class="stat-label">Tóm tắt ngày nghỉ</div>
+        <button id="btnCopySummary" class="btn btn-secondary btn-sm">📋 Copy danh sách nghỉ</button>
+        <div id="statCopyHint" class="stat-sub">Chép nhanh OFF/Phép theo lọc</div>
+      </div>
+    </section>
+
+    <!-- 30-day Visual Timeline Strip (shown when 1 employee is selected) -->
+    <section id="timelineCard" class="card timeline-card hidden">
+      <div class="timeline-header">
+        <div>
+          <strong id="timelineTitle">Lịch chấm công tháng</strong>
+          <span id="timelineLegend" class="timeline-legend">
+            <span class="leg"><i class="dot dot-x"></i>X</span>
+            <span class="leg"><i class="dot dot-half"></i>X/2, XP</span>
+            <span class="leg"><i class="dot dot-p"></i>P, L</span>
+            <span class="leg"><i class="dot dot-off"></i>OFF, U</span>
+          </span>
+        </div>
+        <span class="timeline-tip">Bấm vào ngày bất kỳ để sửa nhanh</span>
+      </div>
+      <div id="timelineGrid" class="timeline-grid"></div>
+    </section>
+
+    <!-- Bulk Action Bar -->
+    <div id="bulkBar" class="bulk-bar hidden">
+      <div>
+        Đã chọn <strong id="bulkCount">0</strong> dòng
+      </div>
+      <div class="bulk-actions">
+        <button id="btnBulkEdit" class="btn btn-primary btn-sm">✏️ Sửa hàng loạt</button>
+        <button id="btnBulkCancel" class="btn btn-ghost btn-sm">Bỏ chọn</button>
+      </div>
+    </div>
+
+    <!-- Main Data Table -->
+    <section class="card table-card">
+      <div class="table-wrap">
+        <table id="dataTable">
+          <thead>
+            <tr>
+              <th class="col-chk"><input type="checkbox" id="chkAll" title="Chọn tất cả dòng đang lọc" /></th>
+              <th class="col-row">
+                <div class="th-inner">
+                  <span>Hàng</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="rowNumber" title="Lọc / Sắp xếp theo Hàng">▾</button>
+                </div>
+              </th>
+              <th class="col-emp">
+                <div class="th-inner">
+                  <span>Nhân sự</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="name" title="Lọc / Sắp xếp Nhân sự">▾</button>
+                </div>
+              </th>
+              <th class="col-date">
+                <div class="th-inner">
+                  <span>Ngày / Thứ</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="dateLabel" title="Lọc / Sắp xếp Ngày & Thứ">▾</button>
+                </div>
+              </th>
+              <th class="col-time">
+                <div class="th-inner">
+                  <span>Vào - Ra</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="timeRange" title="Lọc / Sắp xếp Vào - Ra">▾</button>
+                </div>
+              </th>
+              <th class="col-act">
+                <div class="th-inner">
+                  <span>Giờ / Act</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="hoursAct" title="Lọc / Sắp xếp Giờ / Act">▾</button>
+                </div>
+              </th>
+              <th class="col-ai">
+                <div class="th-inner">
+                  <span>Muộn / Sớm / Phạt</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="penaltyGroup" title="Lọc / Sắp xếp Muộn / Sớm / Phạt">▾</button>
+                </div>
+              </th>
+              <th class="col-cong">
+                <div class="th-inner">
+                  <span>Chấm công</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="cong" title="Lọc / Sắp xếp Chấm công">▾</button>
+                </div>
+              </th>
+              <th class="col-note">
+                <div class="th-inner">
+                  <span>Ghi chú</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="noteStatus" title="Lọc / Sắp xếp Ghi chú">▾</button>
+                </div>
+              </th>
+              <th class="col-check">
+                <div class="th-inner">
+                  <span>Check / Giải trình</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="checkStatus" title="Lọc / Sắp xếp Check / Giải trình">▾</button>
+                </div>
+              </th>
+              <th class="col-actions">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr>
+              <td colspan="11" class="empty-state">Đang tải dữ liệu từ Google Sheets...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal: Add / Edit Row -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="editModalTitle">Chỉnh sửa dòng chấm công</h2>
+        <button class="modal-close" data-close="editModal">✕</button>
+      </div>
+      <form id="editForm" class="modal-body">
+        <input type="hidden" id="editMode" value="edit" />
+        <input type="hidden" id="editRowNumber" value="" />
+
+        <div class="form-grid">
+          <div class="form-field span-2">
+            <label for="fName">Họ và tên <span class="req">*</span></label>
+            <input id="fName" type="text" list="employeeNamesList" required placeholder="VD: 8458 - Đặng Duy Khương - Customer Success - CTO" />
+            <datalist id="employeeNamesList"></datalist>
+          </div>
+          <div class="form-field">
+            <label for="fMnv">Mã NV</label>
+            <input id="fMnv" type="text" placeholder="VD: CT00464" />
+          </div>
+          <div class="form-field">
+            <label for="fDay">Ngày <span class="req">*</span></label>
+            <input id="fDay" type="text" required placeholder="VD: 26" />
+          </div>
+          <div class="form-field">
+            <label for="fWeekday">Thứ</label>
+            <select id="fWeekday">
+              <option value="">-- Chọn --</option>
+              <option value="Thứ 2">Thứ 2</option>
+              <option value="Thứ 3">Thứ 3</option>
+              <option value="Thứ 4">Thứ 4</option>
+              <option value="Thứ 5">Thứ 5</option>
+              <option value="Thứ 6">Thứ 6</option>
+              <option value="Thứ 7">Thứ 7</option>
+              <option value="CN">CN</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="fCong">Chấm công <span class="req">*</span></label>
+            <select id="fCong">
+              <option value="">(Trống)</option>
+              <option value="X">X (Làm cả ngày)</option>
+              <option value="X/2">X/2 (Làm nửa ngày)</option>
+              <option value="OFF">OFF (Nghỉ)</option>
+              <option value="P">P (Nghỉ phép)</option>
+              <option value="P/2">P/2 (Phép 1/2)</option>
+              <option value="XP">XP (Làm 1/2, Phép 1/2)</option>
+              <option value="XU">XU (Làm 1/2, NKL 1/2)</option>
+              <option value="PU">PU (Phép 1/2, NKL 1/2)</option>
+              <option value="U">U (Nghỉ không lương)</option>
+              <option value="L">L (Nghỉ lễ)</option>
+              <option value="CĐ">CĐ (Nghỉ chế độ)</option>
+              <option value="WFH">WFH</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="fIn">In sớm nhất <button type="button" class="clear-cell-link" data-clear-input="fIn">Xóa ô</button></label>
+            <input id="fIn" type="text" placeholder="VD: 8:30 hoặc 0:00" />
+          </div>
+          <div class="form-field">
+            <label for="fOut">Out trễ nhất <button type="button" class="clear-cell-link" data-clear-input="fOut">Xóa ô</button></label>
+            <input id="fOut" type="text" placeholder="VD: 18:00 hoặc 0:00" />
+          </div>
+          <div class="form-field">
+            <label for="fAct">Số act đã làm</label>
+            <input id="fAct" type="text" placeholder="VD: 8" />
+          </div>
+          <div class="form-field">
+            <label for="fLate">Đi muộn (phút) <span id="fxLate" class="fx-tag hidden">fx</span></label>
+            <input id="fLate" type="text" placeholder="Để trống nếu dùng công thức" />
+          </div>
+          <div class="form-field">
+            <label for="fEarly">Về sớm (phút) <span id="fxEarly" class="fx-tag hidden">fx</span></label>
+            <input id="fEarly" type="text" placeholder="Để trống nếu dùng công thức" />
+          </div>
+          <div class="form-field">
+            <label for="fPenalty">Tổng phạt (phút) <span id="fxPenalty" class="fx-tag hidden">fx</span></label>
+            <input id="fPenalty" type="text" placeholder="Để trống nếu dùng công thức" />
+          </div>
+          <div class="form-field span-3">
+            <label for="fNote">Ghi chú <button type="button" class="clear-cell-link" data-clear-input="fNote">Xóa ô</button></label>
+            <textarea id="fNote" rows="3" placeholder="Nội dung ghi chú... (để trống để xóa nội dung ô này)"></textarea>
+          </div>
+          <div class="form-field">
+            <label for="fCheck">Check <button type="button" class="clear-cell-link" data-clear-input="fCheck">Xóa ô</button></label>
+            <input id="fCheck" type="text" placeholder="VD: OK" />
+          </div>
+          <div class="form-field">
+            <label for="fExplain">Giải trình <button type="button" class="clear-cell-link" data-clear-input="fExplain">Xóa ô</button></label>
+            <input id="fExplain" type="text" placeholder="Giải trình..." />
+          </div>
+          <div class="form-field">
+            <label for="fExplainRes">Kết quả giải trình <button type="button" class="clear-cell-link" data-clear-input="fExplainRes">Xóa ô</button></label>
+            <input id="fExplainRes" type="text" placeholder="Duyệt / Từ chối..." />
+          </div>
+        </div>
+        <div id="fxWarning" class="notice-box hidden">
+          Các ô có nhãn <span class="fx-tag">fx</span> đang chạy công thức tự động trên Google Sheets. Nếu bạn không sửa trực tiếp vào ô đó, công thức sẽ được giữ nguyên hoàn toàn!
+        </div>
+      </form>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close="editModal">Hủy</button>
+        <button type="submit" form="editForm" id="btnSaveRow" class="btn btn-primary">💾 Lưu lên Google Sheets</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk Edit -->
+  <div id="bulkModal" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Sửa hàng loạt (<span id="bulkModalCount">0</span> dòng)</h2>
+        <button class="modal-close" data-close="bulkModal">✕</button>
+      </div>
+      <form id="bulkForm" class="modal-body">
+        <p class="muted-text">Chỉ những trường bạn tick chọn bên dưới mới được ghi đè lên các dòng đã chọn.</p>
+        <div class="bulk-field">
+          <label class="inline-chk"><input type="checkbox" id="bUseCong" /> Cập nhật cột <strong>Chấm công</strong></label>
+          <select id="bCong" disabled>
+            <option value="">(Trống - xóa nội dung ô)</option>
+            <option value="X">X</option>
+            <option value="X/2">X/2</option>
+            <option value="OFF">OFF</option>
+            <option value="P">P</option>
+            <option value="P/2">P/2</option>
+            <option value="XP">XP</option>
+            <option value="XU">XU</option>
+            <option value="U">U</option>
+            <option value="L">L</option>
+            <option value="CĐ">CĐ</option>
+          </select>
+        </div>
+        <div class="bulk-field">
+          <label class="inline-chk"><input type="checkbox" id="bUseNote" /> Cập nhật / Nối thêm <strong>Ghi chú</strong></label>
+          <input id="bNote" type="text" disabled placeholder="Nhập ghi chú (để trống + bỏ tick nối thêm để xóa ô)..." />
+          <label class="inline-chk small-chk"><input type="checkbox" id="bAppendNote" checked /> Nối thêm vào cuối ghi chú cũ (thay vì ghi đè)</label>
+        </div>
+        <div class="bulk-field">
+          <label class="inline-chk"><input type="checkbox" id="bUseExplain" /> Cập nhật cột <strong>Giải trình</strong></label>
+          <input id="bExplain" type="text" disabled placeholder="Nhập giải trình (để trống để xóa ô)..." />
+        </div>
+      </form>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close="bulkModal">Hủy</button>
+        <button type="submit" form="bulkForm" class="btn btn-primary">💾 Áp dụng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings / Service Account -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Cài đặt kết nối Google Sheets & Service Account</h2>
+        <button class="modal-close" data-close="settingsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field">
+          <label for="sSpreadsheetId">Google Spreadsheet ID</label>
+          <input id="sSpreadsheetId" type="text" placeholder="Nhập ID trang tính Google Sheets..." />
+        </div>
+        <div class="form-field" style="margin-top:12px;">
+          <label for="sSaJson">Service Account JSON (dùng config.js local, dán JSON hoặc nạp file .json)</label>
+          <textarea id="sSaJson" rows="7" style="font-family:monospace;font-size:12px;" placeholder="Dán nội dung Service Account JSON vào đây hoặc bấm 📂 Nạp file JSON..."></textarea>
+        </div>
+        <div class="settings-tools">
+          <label class="btn btn-secondary btn-sm file-btn">
+            📂 Nạp file JSON
+            <input id="sJsonFile" type="file" accept=".json" hidden />
+          </label>
+          <button type="button" id="btnResetConfig" class="btn btn-ghost btn-sm">Khôi phục mặc định (config.js)</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close="settingsModal">Đóng</button>
+        <button type="button" id="btnSaveSettings" class="btn btn-primary">Lưu & Kết nối lại</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="colFilterMenu" class="col-filter-menu hidden">
+    <div class="cfm-header">
+      <strong id="cfmTitle">Lọc cột</strong>
+      <button type="button" id="cfmClose" class="modal-close">✕</button>
+    </div>
+    <div class="cfm-sort-row">
+      <button type="button" class="btn btn-secondary btn-xs" id="cfmSortAsc">↑ Tăng dần (A–Z)</button>
+      <button type="button" class="btn btn-secondary btn-xs" id="cfmSortDesc">↓ Giảm dần (Z–A)</button>
+    </div>
+    <div class="cfm-search-wrap">
+      <input type="text" id="cfmSearch" placeholder="Tìm giá trị trong cột..." />
+    </div>
+    <div id="cfmPresets" class="cfm-presets hidden">
+      <button type="button" class="btn btn-xs cfm-preset-off" id="cfmPickOff">📌 Lọc ngày OFF (OFF, X/2, P/2, U/2)</button>
+      <button type="button" class="btn btn-xs btn-secondary" id="cfmPickLeave">Phép (P, P/2, XP, PU)</button>
+    </div>
+    <div class="cfm-select-actions">
+      <button type="button" class="link-btn" id="cfmSelectAll">Chọn tất cả</button>
+      <span>•</span>
+      <button type="button" class="link-btn" id="cfmClearAll">Bỏ chọn hết</button>
+    </div>
+    <div id="cfmList" class="cfm-list"></div>
+    <div class="cfm-footer">
+      <button type="button" class="btn btn-ghost btn-sm" id="cfmResetCol">Xóa lọc cột này</button>
+      <button type="button" class="btn btn-primary btn-sm" id="cfmApply">Áp dụng</button>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="config.js" onerror="window.APP_CONFIG=window.APP_CONFIG||{DEFAULT_SPREADSHEET_ID:'',DEFAULT_SERVICE_ACCOUNT:null};"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Local service account secrets (NEVER commit)
+config.js
+*.json
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*.log
