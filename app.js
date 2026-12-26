@@ -1086,6 +1086,26 @@
     });
   }
 
+  function getNumericMode(rows, colIdx) {
+    if (colIdx < 0 || !rows || rows.length === 0) return null;
+    const freq = new Map();
+    for (const r of rows) {
+      const n = parseFloat(r.cells[colIdx]);
+      if (!Number.isFinite(n)) continue;
+      const key = n.toFixed(2);
+      freq.set(key, (freq.get(key) || 0) + 1);
+    }
+    let bestKey = null;
+    let bestCnt = 0;
+    for (const [k, cnt] of freq.entries()) {
+      if (cnt > bestCnt) {
+        bestCnt = cnt;
+        bestKey = k;
+      }
+    }
+    return bestKey !== null ? parseFloat(bestKey) : null;
+  }
+
   function renderSummaryTableMarkup({ headEl, bodyEl, footEl, bs, rows, selectedEmp }) {
     const headCols = bs.columns
       .map((col, idx) => {
@@ -1095,7 +1115,16 @@
       .join("");
     headEl.innerHTML = `<tr><th class="bs-stt">STT</th>${headCols}</tr>`;
 
-    const offRemainColIdx = bs.columns.findIndex((c) => c.header.toUpperCase().includes("OFF CÒN LẠI"));
+    const findCol = (needle) => bs.columns.findIndex((c) => c.header.toUpperCase().includes(needle));
+    const tPhepColIdx = findCol("T PHÉP");
+    const tOffColIdx = findCol("T OFF");
+    const congPhepColIdx = findCol("CÔNG PHÉP");
+    const thieuThuaColIdx = findCol("THIẾU THỪA");
+    const offRemainColIdx = findCol("OFF CÒN LẠI");
+
+    const quotaOff = parseFloat(bs.quotaOff) || 6;
+    const stdCongPhep = getNumericMode(bs.rows, congPhepColIdx);
+    const stdThieuThua = getNumericMode(bs.rows, thieuThuaColIdx);
 
     if (rows.length === 0) {
       bodyEl.innerHTML = `<tr><td colspan="${bs.columns.length + 1}" class="empty-state">Không có nhân sự nào khớp bộ lọc phía trên.</td></tr>`;
@@ -1103,19 +1132,78 @@
       bodyEl.innerHTML = rows
         .map((r) => {
           const isActive = selectedEmp && r.name === selectedEmp;
+          let hasAbnormality = false;
+
           const tds = r.cells
             .map((val, idx) => {
               if (idx === 0) return `<td class="bs-text">${escapeHtml(val)}</td>`;
               if (idx === 1) return `<td class="bs-code">${escapeHtml(val)}</td>`;
-              if (idx === offRemainColIdx && val !== "") {
-                const num = parseFloat(val);
-                const pillCls = num < 0 ? "sum-neg" : num > 0 ? "sum-pos" : "sum-zero";
-                return `<td><span class="sum-pill ${pillCls}">${escapeHtml(val)}</span></td>`;
+
+              const num = parseFloat(val);
+              const isNum = val !== "" && Number.isFinite(num);
+
+              if (idx === tPhepColIdx && isNum) {
+                if (num >= 3) {
+                  hasAbnormality = true;
+                  return `<td><span class="sum-pill sum-warn-high" title="Nghỉ phép nhiều (≥ 3 ngày)">${escapeHtml(val)}</span></td>`;
+                }
+                if (num > 0.01) {
+                  return `<td><span class="sum-pill sum-info" title="Có nghỉ phép">${escapeHtml(val)}</span></td>`;
+                }
+                return `<td><span class="sum-zero">${escapeHtml(val)}</span></td>`;
               }
+
+              if (idx === tOffColIdx && isNum) {
+                if (num > quotaOff + 0.01) {
+                  hasAbnormality = true;
+                  return `<td><span class="sum-pill sum-neg" title="Vượt định mức OFF (${quotaOff})">${escapeHtml(val)}</span></td>`;
+                }
+                if (num < quotaOff - 0.01) {
+                  hasAbnormality = true;
+                  return `<td><span class="sum-pill sum-warn" title="OFF ít hơn định mức (${quotaOff})">${escapeHtml(val)}</span></td>`;
+                }
+                return `<td><span class="sum-zero">${escapeHtml(val)}</span></td>`;
+              }
+
+              if (idx === congPhepColIdx && isNum && stdCongPhep !== null) {
+                if (num < stdCongPhep - 0.01) {
+                  hasAbnormality = true;
+                  return `<td><span class="sum-pill sum-neg-soft" title="Thấp hơn mức chuẩn (${stdCongPhep})">${escapeHtml(val)}</span></td>`;
+                }
+                if (num > stdCongPhep + 0.01) {
+                  hasAbnormality = true;
+                  return `<td><span class="sum-pill sum-pos" title="Cao hơn mức chuẩn (${stdCongPhep})">${escapeHtml(val)}</span></td>`;
+                }
+              }
+
+              if (idx === thieuThuaColIdx && isNum && stdThieuThua !== null && Math.abs(num - stdThieuThua) > 0.01) {
+                hasAbnormality = true;
+                return `<td><span class="sum-pill sum-warn" title="Lệch chuẩn chu kỳ (${stdThieuThua}) — kiểm tra ngày thiếu/không lương">${escapeHtml(val)}</span></td>`;
+              }
+
+              if (idx === offRemainColIdx && isNum) {
+                if (num < -0.01) {
+                  hasAbnormality = true;
+                  return `<td><span class="sum-pill sum-neg" title="Âm ngày OFF">${escapeHtml(val)}</span></td>`;
+                }
+                if (num > 0.01) {
+                  hasAbnormality = true;
+                  return `<td><span class="sum-pill sum-pos" title="Còn dư ngày OFF">${escapeHtml(val)}</span></td>`;
+                }
+                return `<td><span class="sum-zero">${escapeHtml(val)}</span></td>`;
+              }
+
               return `<td>${escapeHtml(val)}</td>`;
             })
             .join("");
-          return `<tr class="${isActive ? "summary-row-active" : ""}" data-summary-emp="${escapeHtml(r.name)}" title="Bấm để lọc nhân sự này trên bảng chính"><td class="bs-stt">${escapeHtml(r.stt)}</td>${tds}</tr>`;
+
+          const rowCls = [
+            isActive ? "summary-row-active" : hasAbnormality ? "summary-row-diff" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+
+          return `<tr class="${rowCls}" data-summary-emp="${escapeHtml(r.name)}" title="Bấm để lọc nhân sự này trên bảng chính"><td class="bs-stt">${escapeHtml(r.stt)}</td>${tds}</tr>`;
         })
         .join("");
     }
@@ -1920,6 +2008,11 @@
       bd.addEventListener("click", (e) => {
         if (e.target === bd) bd.classList.add("hidden");
       });
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((bd) => bd.classList.add("hidden"));
+      }
     });
   }
 

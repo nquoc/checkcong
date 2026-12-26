@@ -418,7 +418,13 @@
         <button class="modal-close" data-close="summaryModal">✕</button>
       </div>
       <div class="summary-modal-toolbar">
-        <span class="bottom-summary-tip">Bấm vào 1 nhân sự để lọc nhân sự đó trên bảng chính</span>
+        <div class="summary-legend">
+          <span class="sum-pill sum-neg">OFF vượt / Âm OFF</span>
+          <span class="sum-pill sum-warn">OFF thiếu / Lệch chuẩn</span>
+          <span class="sum-pill sum-info">Có Phép (&gt;0)</span>
+          <span class="sum-pill sum-warn-high">Phép nhiều (≥3)</span>
+          <span class="sum-pill sum-pos">Dư OFF / Công cao</span>
+        </div>
         <div class="bottom-summary-actions">
           <label class="inline-chk small-chk" title="Chỉ hiện nhân sự / khu vực đang chọn ngoài bộ lọc">
             <input type="checkbox" id="chkSyncSummaryModal" />

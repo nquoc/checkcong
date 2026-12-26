@@ -644,16 +644,23 @@ th.th-filtered .th-inner > span {
 /* Modals */
 .modal-backdrop {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
-  background: rgba(15, 23, 42, 0.52);
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  z-index: 50;
+  padding: 20px;
+  z-index: 90;
+  overflow: auto;
 }
 
 .modal {
+  margin: auto;
   background: var(--surface);
   border-radius: 14px;
   width: 100%;
@@ -661,11 +668,16 @@ th.th-filtered .th-inner > span {
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
 }
 
 .modal-sm { max-width: 500px; }
-.modal-wide { max-width: min(1320px, 96vw); }
+.modal-wide {
+  width: min(1240px, 92vw);
+  max-width: min(1240px, 92vw);
+  max-height: 86vh;
+  border: 1px solid var(--border);
+}
 
 .summary-modal-toolbar {
   display: flex;
@@ -678,13 +690,24 @@ th.th-filtered .th-inner > span {
   border-bottom: 1px solid var(--border);
 }
 
+.summary-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .modal-body-table {
   padding: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .summary-modal-wrap {
-  max-height: 68vh;
+  max-height: calc(86vh - 170px);
   overflow: auto;
 }
 
@@ -981,6 +1004,10 @@ th.th-filtered .th-inner > span {
   background: #eff6ff;
 }
 
+.bottom-summary-table tbody tr.summary-row-diff {
+  background: #fffdf5;
+}
+
 .bottom-summary-table tbody tr.summary-row-active {
   background: #dbeafe;
 }
@@ -1017,12 +1044,32 @@ th.th-filtered .th-inner > span {
   color: #be123c;
 }
 
+.sum-neg-soft {
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+.sum-warn {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.sum-warn-high {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.sum-info {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
 .sum-pos {
   background: #dcfce7;
   color: #15803d;
 }
 
 .sum-zero {
-  color: #475569;
-  font-weight: 600;
+  color: #94a3b8;
+  font-weight: 500;
 }
