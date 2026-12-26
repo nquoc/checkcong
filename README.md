@@ -2,6 +2,11 @@
 
 Ứng dụng web thuần HTML / CSS / JavaScript kết nối trực tiếp Google Sheets API v4 bằng Service Account (ký JWT RS256 ngay trên trình duyệt bằng Web Crypto API, không cần backend).
 
+## Cơ chế bảo mật Key & Cache
+- Repository **không lưu file `config.js` hay `private_key` Google Service Account** (`.gitignore` đã chặn `config.js` và `*.json`).
+- Ở lần mở đầu tiên (khi chưa có key trong cache), ứng dụng tự động gọi **Apps Script API** lấy `credentials`, sau đó **lưu cache vào `localStorage`** (`cc_web_sa_json`). Các lần mở/reload tiếp theo sẽ dùng trực tiếp key từ cache mà không cần gọi lại API.
+- Có thể bấm **⚙ Cài đặt → 🔄 Gọi API & Lưu Cache** hoặc **Xóa cache & Khôi phục mặc định** bất kỳ lúc nào.
+
 ## Tính năng chính
 - **Lọc nhanh & kiểm tra ngày nghỉ**:
   - Lọc nhân sự theo tên, khu vực, bộ lọc nhanh **Lọc ngày OFF (`OFF`, `X/2`, `P/2`, `U/2`)**, **Ngày nghỉ & Phép**, đi muộn / về sớm, thiếu check-in/out.
@@ -12,16 +17,9 @@
   - Thêm dòng mới (tự chèn phía trên vùng tổng kết).
   - Xóa nội dung từng ô riêng lẻ (`Xóa ô`), không xóa trắng nguyên dòng tránh bấm nhầm.
 
-## Cấu hình & Chạy
-
-### Cách 1: Cấu hình trực tiếp trên giao diện (Khuyên dùng khi clone hoặc mở qua GitHub Pages)
-1. Mở `index.html` trên trình duyệt (hoặc chạy `python -m http.server 8765`).
-2. Bấm **⚙ Cài đặt**, nhập:
-   - **Google Spreadsheet ID**
-   - Nạp file `.json` hoặc dán nội dung **Service Account JSON**
-3. Bấm **Lưu & Kết nối lại** (thông tin được lưu cục bộ trong `localStorage` của trình duyệt).
-
-### Cách 2: Dùng file `config.js` khi chạy local
-1. Copy `config.example.js` thành `config.js`.
-2. Điền `DEFAULT_SPREADSHEET_ID` và `DEFAULT_SERVICE_ACCOUNT`.
-3. Mở `index.html` trực tiếp. File `config.js` đã được thêm vào `.gitignore` để không lộ private key lên Git.
+## Chạy ở Local
+Mở trực tiếp `index.html` hoặc chạy static server:
+```bash
+python -m http.server 8765
+```
+Nếu muốn dùng file `config.js` riêng ở local, copy `config.example.js` thành `config.js`.

@@ -388,15 +388,20 @@
           <input id="sSpreadsheetId" type="text" placeholder="Nhập ID trang tính Google Sheets..." />
         </div>
         <div class="form-field" style="margin-top:12px;">
-          <label for="sSaJson">Service Account JSON (dùng config.js local, dán JSON hoặc nạp file .json)</label>
-          <textarea id="sSaJson" rows="7" style="font-family:monospace;font-size:12px;" placeholder="Dán nội dung Service Account JSON vào đây hoặc bấm 📂 Nạp file JSON..."></textarea>
+          <label for="sApiUrl">API lấy Service Account JSON (call xong sẽ tự lưu key vào cache trình duyệt)</label>
+          <input id="sApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec?apiKey=..." />
+        </div>
+        <div class="form-field" style="margin-top:12px;">
+          <label for="sSaJson">Service Account JSON (đã cache trong trình duyệt, có thể dán mới hoặc nạp file .json)</label>
+          <textarea id="sSaJson" rows="6" style="font-family:monospace;font-size:12px;" placeholder="Tự động tải từ API và lưu cache, hoặc dán JSON / bấm 📂 Nạp file JSON..."></textarea>
         </div>
         <div class="settings-tools">
+          <button type="button" id="btnFetchApi" class="btn btn-secondary btn-sm">🔄 Gọi API & Lưu Cache</button>
           <label class="btn btn-secondary btn-sm file-btn">
             📂 Nạp file JSON
             <input id="sJsonFile" type="file" accept=".json" hidden />
           </label>
-          <button type="button" id="btnResetConfig" class="btn btn-ghost btn-sm">Khôi phục mặc định (config.js)</button>
+          <button type="button" id="btnResetConfig" class="btn btn-ghost btn-sm">Xóa cache & Khôi phục mặc định</button>
         </div>
       </div>
       <div class="modal-footer">
@@ -436,7 +441,7 @@
 
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="config.js" onerror="window.APP_CONFIG=window.APP_CONFIG||{DEFAULT_SPREADSHEET_ID:'',DEFAULT_SERVICE_ACCOUNT:null};"></script>
+  <script src="config.js" onerror="window.APP_CONFIG=window.APP_CONFIG||{DEFAULT_SPREADSHEET_ID:'1mEuMm3Pntsn3HenWQ33aNlRG50W9daVM5HjrV9pmxY8',DEFAULT_SERVICE_ACCOUNT:null};"></script>
   <script src="app.js"></script>
 </body>
 </html>

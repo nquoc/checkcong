@@ -4,8 +4,13 @@
   const STORAGE_KEYS = {
     SPREADSHEET_ID: "cc_web_spreadsheet_id",
     SA_JSON: "cc_web_sa_json",
+    API_URL: "cc_web_api_url",
     LAST_SHEET: "cc_web_last_sheet",
   };
+
+  const DEFAULT_SPREADSHEET_ID = "1mEuMm3Pntsn3HenWQ33aNlRG50W9daVM5HjrV9pmxY8";
+  const DEFAULT_CREDENTIALS_API_URL =
+    "https://script.google.com/macros/s/AKfycbwHmR0xSG4uZrBdyPrv-lypX5qjP1bOC2Ca1_8vY1oRfIAe_LeFnJa7wAWrGzCmPrU/exec?apiKey=my_secret_token_2026";
 
   const CONG_OPTIONS = ["X", "X/2", "OFF", "P", "P/2", "XP", "XU", "PU", "U", "U/2", "L", "CĐ", "WFH", ""];
   const OFF_VALUE_CODES = new Set(["OFF", "X/2", "P/2", "U/2"]);
@@ -13,6 +18,7 @@
 
   const state = {
     spreadsheetId: "",
+    apiUrl: "",
     serviceAccount: null,
     token: null,
     tokenExpiresAt: 0,
@@ -178,21 +184,65 @@
   }
 
   // ==========================
-  // Load Config & Sheets
+  // Load Config, API Credentials Cache & Sheets
   // ==========================
+  function normalizeServiceAccount(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const candidate = raw.credentials && typeof raw.credentials === "object" ? raw.credentials : raw;
+    if (!candidate.client_email || !candidate.private_key) return null;
+    return {
+      ...candidate,
+      token_uri: candidate.token_uri || "https://oauth2.googleapis.com/token",
+    };
+  }
+
+  async function fetchCredentialsFromApi(apiUrl, saveToCache = true) {
+    const url = (apiUrl || "").trim();
+    if (!url) throw new Error("Chưa nhập URL API lấy key.");
+
+    const resp = await fetch(url, { method: "GET" });
+    const text = await resp.text();
+    let json = {};
+    try {
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      throw new Error("Phản hồi từ API không phải JSON hợp lệ.");
+    }
+    if (!resp.ok || json.status === "error") {
+      throw new Error(json.message || json.error || `HTTP ${resp.status}`);
+    }
+
+    const sa = normalizeServiceAccount(json);
+    if (!sa) {
+      throw new Error("API không trả về credentials (client_email / private_key) hợp lệ.");
+    }
+
+    if (saveToCache) {
+      localStorage.setItem(STORAGE_KEYS.SA_JSON, JSON.stringify(sa));
+      localStorage.setItem(STORAGE_KEYS.API_URL, url);
+    }
+    state.apiUrl = url;
+    state.serviceAccount = sa;
+    state.token = null;
+    state.tokenExpiresAt = 0;
+    return sa;
+  }
+
   function loadConfig() {
     const savedId = localStorage.getItem(STORAGE_KEYS.SPREADSHEET_ID);
+    const savedApiUrl = localStorage.getItem(STORAGE_KEYS.API_URL);
     const savedSa = localStorage.getItem(STORAGE_KEYS.SA_JSON);
 
-    state.spreadsheetId = savedId || window.APP_CONFIG?.DEFAULT_SPREADSHEET_ID || "";
+    state.spreadsheetId = savedId || window.APP_CONFIG?.DEFAULT_SPREADSHEET_ID || DEFAULT_SPREADSHEET_ID;
+    state.apiUrl = savedApiUrl || window.APP_CONFIG?.DEFAULT_CREDENTIALS_API_URL || DEFAULT_CREDENTIALS_API_URL;
     if (savedSa) {
       try {
-        state.serviceAccount = JSON.parse(savedSa);
+        state.serviceAccount = normalizeServiceAccount(JSON.parse(savedSa));
       } catch {
-        state.serviceAccount = window.APP_CONFIG?.DEFAULT_SERVICE_ACCOUNT || null;
+        state.serviceAccount = normalizeServiceAccount(window.APP_CONFIG?.DEFAULT_SERVICE_ACCOUNT);
       }
     } else {
-      state.serviceAccount = window.APP_CONFIG?.DEFAULT_SERVICE_ACCOUNT || null;
+      state.serviceAccount = normalizeServiceAccount(window.APP_CONFIG?.DEFAULT_SERVICE_ACCOUNT);
     }
   }
 
@@ -216,18 +266,25 @@
   }
 
   async function initLoadSpreadsheet() {
-    if (!state.spreadsheetId || !state.serviceAccount?.client_email || !state.serviceAccount?.private_key) {
-      setAuthBadge("Chưa cấu hình Service Account", "err");
-      $("sheetTitleBadge").textContent = "Chưa kết nối";
-      $("tableBody").innerHTML =
-        '<tr><td colspan="10" class="empty-cell">Chưa có cấu hình Google Sheets / Service Account. Hãy bấm <strong>⚙ Cài đặt</strong> để nhập Spreadsheet ID và Service Account JSON (hoặc tạo file <code>config.js</code> từ <code>config.example.js</code>).</td></tr>';
-      $("sSpreadsheetId").value = state.spreadsheetId || "";
-      $("sSaJson").value = state.serviceAccount ? JSON.stringify(state.serviceAccount, null, 2) : "";
-      $("settingsModal").classList.remove("hidden");
-      return;
-    }
-
     try {
+      if ((!state.serviceAccount?.client_email || !state.serviceAccount?.private_key) && state.apiUrl) {
+        setAuthBadge("Đang gọi API lấy key...", "loading");
+        await fetchCredentialsFromApi(state.apiUrl, true);
+        showToast("Đã lấy Service Account key từ API và lưu vào cache.", "success");
+      }
+
+      if (!state.spreadsheetId || !state.serviceAccount?.client_email || !state.serviceAccount?.private_key) {
+        setAuthBadge("Chưa cấu hình Service Account", "err");
+        $("sheetTitleBadge").textContent = "Chưa kết nối";
+        $("tableBody").innerHTML =
+          '<tr><td colspan="10" class="empty-cell">Chưa có cấu hình Google Sheets / Service Account. Hãy bấm <strong>⚙ Cài đặt</strong> để nhập Spreadsheet ID, API URL hoặc Service Account JSON.</td></tr>';
+        $("sSpreadsheetId").value = state.spreadsheetId || "";
+        $("sApiUrl").value = state.apiUrl || "";
+        $("sSaJson").value = state.serviceAccount ? JSON.stringify(state.serviceAccount, null, 2) : "";
+        $("settingsModal").classList.remove("hidden");
+        return;
+      }
+
       setAuthBadge("Đang tải danh sách sheet...", "loading");
       const meta = await sheetsRequest("?fields=properties.title,sheets.properties(sheetId,title,gridProperties)");
       $("sheetTitleBadge").textContent = meta.properties?.title || state.spreadsheetId;
@@ -1442,8 +1499,27 @@
     // Settings Modal
     $("btnSettings").addEventListener("click", () => {
       $("sSpreadsheetId").value = state.spreadsheetId || "";
+      $("sApiUrl").value = state.apiUrl || "";
       $("sSaJson").value = state.serviceAccount ? JSON.stringify(state.serviceAccount, null, 2) : "";
       $("settingsModal").classList.remove("hidden");
+    });
+
+    $("btnFetchApi").addEventListener("click", async () => {
+      const btn = $("btnFetchApi");
+      const url = $("sApiUrl").value.trim();
+      btn.disabled = true;
+      const oldText = btn.textContent;
+      btn.textContent = "Đang gọi API...";
+      try {
+        const sa = await fetchCredentialsFromApi(url, true);
+        $("sSaJson").value = JSON.stringify(sa, null, 2);
+        showToast("Đã lấy key từ API và lưu vào cache trình duyệt!", "success");
+      } catch (err) {
+        showToast(`Lỗi gọi API: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
     });
 
     $("sJsonFile").addEventListener("change", (e) => {
@@ -1460,29 +1536,47 @@
     $("btnResetConfig").addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_ID);
       localStorage.removeItem(STORAGE_KEYS.SA_JSON);
+      localStorage.removeItem(STORAGE_KEYS.API_URL);
       loadConfig();
       $("sSpreadsheetId").value = state.spreadsheetId || "";
+      $("sApiUrl").value = state.apiUrl || "";
       $("sSaJson").value = state.serviceAccount ? JSON.stringify(state.serviceAccount, null, 2) : "";
-      showToast("Đã khôi phục cấu hình mặc định từ config.js");
+      showToast("Đã xóa cache trình duyệt; khi kết nối sẽ tự gọi lại API mặc định.");
     });
 
     $("btnSaveSettings").addEventListener("click", async () => {
       try {
         const newId = $("sSpreadsheetId").value.trim();
-        const newSa = JSON.parse($("sSaJson").value.trim());
-        if (!newId || !newSa.client_email || !newSa.private_key) {
-          throw new Error("Thiếu Spreadsheet ID, client_email hoặc private_key.");
+        const newApiUrl = $("sApiUrl").value.trim();
+        const rawJsonText = $("sSaJson").value.trim();
+        if (!newId) throw new Error("Thiếu Google Spreadsheet ID.");
+
+        let newSa = null;
+        if (rawJsonText) {
+          newSa = normalizeServiceAccount(JSON.parse(rawJsonText));
+        } else if (newApiUrl) {
+          newSa = await fetchCredentialsFromApi(newApiUrl, true);
+          $("sSaJson").value = JSON.stringify(newSa, null, 2);
         }
+
+        if (!newSa || !newSa.client_email || !newSa.private_key) {
+          throw new Error("Thiếu client_email / private_key hoặc chưa nhập API URL.");
+        }
+
         localStorage.setItem(STORAGE_KEYS.SPREADSHEET_ID, newId);
         localStorage.setItem(STORAGE_KEYS.SA_JSON, JSON.stringify(newSa));
+        if (newApiUrl) localStorage.setItem(STORAGE_KEYS.API_URL, newApiUrl);
+
         state.spreadsheetId = newId;
+        state.apiUrl = newApiUrl;
         state.serviceAccount = newSa;
         state.token = null;
+        state.tokenExpiresAt = 0;
         $("settingsModal").classList.add("hidden");
         await initLoadSpreadsheet();
         showToast("Kết nối lại thành công!", "success");
       } catch (err) {
-        showToast(`JSON hoặc ID không hợp lệ: ${err.message}`, "error");
+        showToast(`Cấu hình không hợp lệ: ${err.message}`, "error");
       }
     });
 

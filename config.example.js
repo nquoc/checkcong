@@ -1,15 +1,7 @@
-// Copy file này thành config.js khi chạy local,
-// hoặc dán Service Account JSON trực tiếp trong mục ⚙ Cài đặt trên giao diện web.
+// File mẫu tùy chọn khi muốn cấu hình cứng ở local (đã được .gitignore loại trừ).
+// Mặc định repo sử dụng Apps Script API để lấy credentials và lưu cache vào localStorage.
 window.APP_CONFIG = {
-  DEFAULT_SPREADSHEET_ID: "YOUR_SPREADSHEET_ID_HERE",
-  DEFAULT_SERVICE_ACCOUNT: {
-    type: "service_account",
-    project_id: "your-project-id",
-    private_key_id: "your-private-key-id",
-    private_key: "-----BEGIN PRIVATE KEY-----\nYOUR_PRIVATE_KEY\n-----END PRIVATE KEY-----\n",
-    client_email: "your-service-account@your-project-id.iam.gserviceaccount.com",
-    client_id: "your-client-id",
-    auth_uri: "https://accounts.google.com/o/oauth2/auth",
-    token_uri: "https://oauth2.googleapis.com/token",
-  },
+  DEFAULT_SPREADSHEET_ID: "1mEuMm3Pntsn3HenWQ33aNlRG50W9daVM5HjrV9pmxY8",
+  DEFAULT_CREDENTIALS_API_URL: "https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec?apiKey=YOUR_TOKEN",
+  DEFAULT_SERVICE_ACCOUNT: null,
 };
