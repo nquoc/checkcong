@@ -835,3 +835,160 @@ th.th-filtered .th-inner > span {
 }
 .toast-success { background: #15803d; }
 .toast-error { background: #be123c; }
+
+/* Bottom Summary Table (B533:Q551) */
+.bottom-summary-card {
+  margin-top: 16px;
+  overflow: hidden;
+}
+
+.bottom-summary-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.bottom-summary-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bottom-summary-title-wrap h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.bottom-summary-tip {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.bottom-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bottom-summary-actions .small-chk {
+  margin-top: 0;
+}
+
+.bottom-summary-wrap {
+  max-height: none;
+}
+
+.bottom-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.bottom-summary-table thead th {
+  position: static;
+  background: #f8fafc;
+  color: #334155;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.bottom-summary-table thead th.bs-text {
+  text-align: left;
+}
+
+.bottom-summary-table thead th.bs-stt {
+  text-align: center;
+  width: 44px;
+}
+
+.bottom-summary-table tbody td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bottom-summary-table tbody td.bs-text {
+  text-align: left;
+  white-space: normal;
+  min-width: 220px;
+  font-weight: 600;
+}
+
+.bottom-summary-table tbody td.bs-code {
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bottom-summary-table tbody td.bs-stt {
+  text-align: center;
+  color: var(--muted);
+}
+
+.bottom-summary-table tbody tr {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.bottom-summary-table tbody tr:hover {
+  background: #eff6ff;
+}
+
+.bottom-summary-table tbody tr.summary-row-active {
+  background: #dbeafe;
+}
+
+.bottom-summary-table tfoot td {
+  padding: 9px 10px;
+  background: #f1f5f9;
+  border-top: 2px solid #cbd5e1;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #0f172a;
+}
+
+.bottom-summary-table tfoot td.bs-text {
+  text-align: left;
+}
+
+.bottom-summary-table tfoot td.bs-stt {
+  text-align: center;
+}
+
+.sum-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.sum-neg {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.sum-pos {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sum-zero {
+  color: #475569;
+  font-weight: 600;
+}

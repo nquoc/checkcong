@@ -223,6 +223,33 @@
         </table>
       </div>
     </section>
+
+    <!-- Bottom Summary Table (B..Q) -->
+    <section id="bottomSummaryCard" class="card bottom-summary-card hidden">
+      <div class="bottom-summary-header">
+        <div class="bottom-summary-title-wrap">
+          <h2>📊 Bảng tổng hợp phía dưới</h2>
+          <span id="bottomSummaryRange" class="meta-pill">B533:Q551</span>
+          <span id="bottomSummaryQuota" class="meta-pill hidden">TỔNG OFF: 6.0</span>
+          <span class="bottom-summary-tip">Bấm vào 1 nhân sự để lọc bảng chi tiết phía trên</span>
+        </div>
+        <div class="bottom-summary-actions">
+          <label class="inline-chk small-chk" title="Chỉ hiện nhân sự / khu vực đang lọc ở trên">
+            <input type="checkbox" id="chkSyncBottomSummary" checked />
+            Đồng bộ lọc ở trên
+          </label>
+          <button type="button" id="btnCopyBottomSummary" class="btn btn-secondary btn-sm">📋 Copy bảng tổng hợp</button>
+          <button type="button" id="btnToggleBottomSummary" class="btn btn-ghost btn-sm">Thu gọn</button>
+        </div>
+      </div>
+      <div id="bottomSummaryWrap" class="table-wrap bottom-summary-wrap">
+        <table id="bottomSummaryTable" class="bottom-summary-table">
+          <thead id="bottomSummaryHead"></thead>
+          <tbody id="bottomSummaryBody"></tbody>
+          <tfoot id="bottomSummaryFoot"></tfoot>
+        </table>
+      </div>
+    </section>
   </div>
 
   <!-- Modal: Add / Edit Row -->

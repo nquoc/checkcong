@@ -29,6 +29,7 @@
     rows: [], // detail rows only
     detailEndRow: 1, // last row number of detail block (1-indexed)
     summaryStartRow: null, // row number where summary starts (1-indexed)
+    bottomSummary: null, // parsed bottom summary block (e.g. B533:Q551)
     filteredRows: [],
     selectedRows: new Set(),
     quickMode: "all",
@@ -368,6 +369,124 @@
     return "";
   }
 
+  function parseBottomSummaryBlock(valRows, startIdx, baseRowOffset = 1) {
+    if (!valRows || startIdx < 0 || startIdx >= valRows.length) return null;
+
+    let headerIdx = -1;
+    let quotaOff = "";
+
+    for (let i = startIdx; i < Math.min(valRows.length, startIdx + 10); i++) {
+      const vr = valRows[i] || [];
+      const colA = String(vr[0] || "").trim();
+      const colB = String(vr[1] || "").trim();
+      const colG = String(vr[6] || "").trim();
+      const colH = String(vr[7] || "").trim();
+      if (colG === "TỔNG OFF" && colH) {
+        quotaOff = colH;
+      }
+      if (colA === "STT" || colB === "Tên NS") {
+        headerIdx = i;
+        break;
+      }
+    }
+
+    if (headerIdx === -1) return null;
+
+    const headerRow = valRows[headerIdx] || [];
+    const maxColIdx = Math.min(Math.max(headerRow.length - 1, 16), 16); // up to col Q (index 16)
+    const blockRows = [];
+    let totalRow = null;
+    let endIdx = headerIdx;
+
+    for (let i = headerIdx + 1; i < valRows.length; i++) {
+      const vr = valRows[i] || [];
+      const colA = String(vr[0] || "").trim();
+      const colB = String(vr[1] || "").trim();
+      const hasAny = vr.slice(0, maxColIdx + 1).some((c) => String(c || "").trim() !== "");
+
+      if (!hasAny) {
+        if (totalRow || blockRows.length > 0) break;
+        continue;
+      }
+      if (colB.startsWith("BẢNG NGÀY CÔNG")) break;
+
+      endIdx = i;
+      if (colB.toUpperCase() === "TỔNG CỘNG" || colA.toUpperCase() === "TỔNG CỘNG") {
+        totalRow = { rowNumber: baseRowOffset + i, raw: vr };
+        break;
+      }
+
+      blockRows.push({
+        rowNumber: baseRowOffset + i,
+        stt: colA,
+        name: colB,
+        mnv: String(vr[2] || "").trim(),
+        area: extractArea(colB),
+        raw: vr,
+      });
+    }
+
+    // Keep columns B (1) .. Q (16) that have header or at least one non-empty value
+    const colIndices = [];
+    for (let c = 1; c <= maxColIdx; c++) {
+      const hdr = String(headerRow[c] || "").trim();
+      const hasBody =
+        blockRows.some((r) => String(r.raw[c] || "").trim() !== "") ||
+        (totalRow && String(totalRow.raw[c] || "").trim() !== "");
+      if (hdr || hasBody) {
+        colIndices.push(c);
+      }
+    }
+
+    const columns = colIndices.map((c) => ({
+      colIdx: c,
+      colLetter: colIndexToLetter(c),
+      header: String(headerRow[c] || "").trim() || colIndexToLetter(c),
+    }));
+
+    const startRow = baseRowOffset + headerIdx;
+    const endRow = baseRowOffset + endIdx;
+
+    return {
+      startRow,
+      endRow,
+      rangeLabel: `B${startRow}:Q${endRow}`,
+      quotaOff,
+      columns,
+      rows: blockRows.map((r) => ({
+        rowNumber: r.rowNumber,
+        stt: r.stt,
+        name: r.name,
+        mnv: r.mnv,
+        area: r.area,
+        cells: colIndices.map((c) => String(r.raw[c] ?? "").trim()),
+      })),
+      totalRow: totalRow
+        ? {
+            rowNumber: totalRow.rowNumber,
+            cells: colIndices.map((c) => String(totalRow.raw[c] ?? "").trim()),
+          }
+        : null,
+    };
+  }
+
+  async function refreshBottomSummaryOnly() {
+    if (!state.currentSheet || !state.bottomSummary) return;
+    const bs = state.bottomSummary;
+    const qStart = Math.max(1, bs.startRow - 1);
+    const range = encodeURIComponent(`'${state.currentSheet.title}'!A${qStart}:Q${bs.endRow}`);
+    try {
+      const res = await sheetsRequest(`/values/${range}?valueRenderOption=FORMATTED_VALUE`);
+      const parsed = parseBottomSummaryBlock(res.values || [], 0, qStart);
+      if (parsed) {
+        state.bottomSummary = parsed;
+        renderBottomSummary();
+      }
+    } catch (err) {
+      console.warn("Refresh bottom summary failed:", err);
+    }
+  }
+
   async function loadSheetData(sheetTitle) {
     const sheetObj = state.sheets.find((s) => s.title === sheetTitle);
     if (!sheetObj) return;
@@ -379,7 +498,7 @@
 
     const maxCols = Math.min(Math.max(sheetObj.colCount, 24), 32);
     const endColLetter = colIndexToLetter(maxCols - 1);
-    const range = encodeURIComponent(`'${sheetTitle}'!A1:${endColLetter}${Math.min(sheetObj.rowCount, 850)}`);
+    const range = encodeURIComponent(`'${sheetTitle}'!A1:${endColLetter}${Math.min(sheetObj.rowCount, 1200)}`);
 
     const [valRes, formRes] = await Promise.all([
       sheetsRequest(`/values/${range}?valueRenderOption=FORMATTED_VALUE`),
@@ -395,6 +514,7 @@
     const parsed = [];
     let endDetailRow = 1;
     let summaryStartRow = null;
+    let summaryStartIdx = -1;
     const cm = state.colMap;
 
     for (let i = 1; i < valRows.length; i++) {
@@ -415,6 +535,7 @@
         colG === "TỔNG OFF"
       ) {
         summaryStartRow = rNum;
+        summaryStartIdx = i;
         break;
       }
 
@@ -470,6 +591,7 @@
     state.rows = parsed;
     state.detailEndRow = endDetailRow;
     state.summaryStartRow = summaryStartRow;
+    state.bottomSummary = summaryStartIdx >= 0 ? parseBottomSummaryBlock(valRows, summaryStartIdx, 1) : null;
     state.columnFilters = {};
     state.sortState = null;
 
@@ -670,6 +792,7 @@
     renderSummary(baseRows, state.filteredRows);
     renderTimeline(baseRows);
     renderTable();
+    renderBottomSummary();
     updateBulkBar();
   }
 
@@ -947,6 +1070,111 @@
     const allChecked =
       state.filteredRows.length > 0 && state.filteredRows.every((r) => state.selectedRows.has(r.rowNumber));
     $("chkAll").checked = allChecked;
+  }
+
+  function getVisibleBottomSummaryRows() {
+    const bs = state.bottomSummary;
+    if (!bs) return [];
+    const syncOn = $("chkSyncBottomSummary")?.checked;
+    if (!syncOn) return bs.rows;
+
+    const emp = $("filterEmployee").value;
+    const area = $("filterArea").value;
+    return bs.rows.filter((r) => {
+      if (emp && r.name !== emp) return false;
+      if (area && r.area !== area) return false;
+      return true;
+    });
+  }
+
+  function renderBottomSummary() {
+    const card = $("bottomSummaryCard");
+    const bs = state.bottomSummary;
+    if (!bs || bs.rows.length === 0) {
+      card.classList.add("hidden");
+      return;
+    }
+
+    card.classList.remove("hidden");
+    $("bottomSummaryRange").textContent = bs.rangeLabel;
+    const quotaEl = $("bottomSummaryQuota");
+    if (bs.quotaOff) {
+      quotaEl.textContent = `TỔNG OFF: ${bs.quotaOff}`;
+      quotaEl.classList.remove("hidden");
+    } else {
+      quotaEl.classList.add("hidden");
+    }
+
+    const headCols = bs.columns
+      .map((col, idx) => {
+        const cls = idx === 0 ? "bs-text" : idx === 1 ? "bs-code" : "";
+        return `<th class="${cls}">${escapeHtml(col.header)}</th>`;
+      })
+      .join("");
+    $("bottomSummaryHead").innerHTML = `<tr><th class="bs-stt">STT</th>${headCols}</tr>`;
+
+    const selectedEmp = $("filterEmployee").value;
+    const rows = getVisibleBottomSummaryRows();
+    const offRemainColIdx = bs.columns.findIndex((c) => c.header.toUpperCase().includes("OFF CÒN LẠI"));
+
+    if (rows.length === 0) {
+      $("bottomSummaryBody").innerHTML = `<tr><td colspan="${bs.columns.length + 1}" class="empty-state">Không có nhân sự nào khớp bộ lọc phía trên.</td></tr>`;
+    } else {
+      $("bottomSummaryBody").innerHTML = rows
+        .map((r) => {
+          const isActive = selectedEmp && r.name === selectedEmp;
+          const tds = r.cells
+            .map((val, idx) => {
+              if (idx === 0) return `<td class="bs-text">${escapeHtml(val)}</td>`;
+              if (idx === 1) return `<td class="bs-code">${escapeHtml(val)}</td>`;
+              if (idx === offRemainColIdx && val !== "") {
+                const num = parseFloat(val);
+                const pillCls = num < 0 ? "sum-neg" : num > 0 ? "sum-pos" : "sum-zero";
+                return `<td><span class="sum-pill ${pillCls}">${escapeHtml(val)}</span></td>`;
+              }
+              return `<td>${escapeHtml(val)}</td>`;
+            })
+            .join("");
+          return `<tr class="${isActive ? "summary-row-active" : ""}" data-summary-emp="${escapeHtml(r.name)}" title="Bấm để lọc / bỏ lọc nhân sự này ở bảng trên"><td class="bs-stt">${escapeHtml(r.stt)}</td>${tds}</tr>`;
+        })
+        .join("");
+    }
+
+    if (bs.totalRow) {
+      const footTds = bs.totalRow.cells
+        .map((val, idx) => {
+          if (idx === 0) return `<td class="bs-text">${escapeHtml(val || "TỔNG CỘNG")}</td>`;
+          if (idx === 1) return `<td class="bs-code">${escapeHtml(val)}</td>`;
+          return `<td>${escapeHtml(val)}</td>`;
+        })
+        .join("");
+      $("bottomSummaryFoot").innerHTML = `<tr><td class="bs-stt">∑</td>${footTds}</tr>`;
+    } else {
+      $("bottomSummaryFoot").innerHTML = "";
+    }
+  }
+
+  async function copyBottomSummary() {
+    const bs = state.bottomSummary;
+    if (!bs || bs.rows.length === 0) {
+      showToast("Không có bảng tổng hợp để copy!", "error");
+      return;
+    }
+    const rows = getVisibleBottomSummaryRows();
+    const lines = [
+      ["STT", ...bs.columns.map((c) => c.header)].join("\t"),
+      ...rows.map((r) => [r.stt, ...r.cells].join("\t")),
+    ];
+    if (bs.totalRow) {
+      lines.push(["", ...bs.totalRow.cells].join("\t"));
+    }
+    const text = lines.join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`Đã copy bảng tổng hợp (${bs.rangeLabel}) dạng Excel/TSV!`, "success");
+    } catch {
+      prompt("Copy bảng tổng hợp dưới đây:", text);
+    }
   }
 
   function updateBulkBar() {
@@ -1409,6 +1637,22 @@
 
     $("btnCopySummary").addEventListener("click", copyOffSummary);
 
+    $("chkSyncBottomSummary").addEventListener("change", renderBottomSummary);
+    $("btnCopyBottomSummary").addEventListener("click", copyBottomSummary);
+    $("btnToggleBottomSummary").addEventListener("click", () => {
+      const wrap = $("bottomSummaryWrap");
+      const hidden = wrap.classList.toggle("hidden");
+      $("btnToggleBottomSummary").textContent = hidden ? "Mở rộng" : "Thu gọn";
+    });
+    $("bottomSummaryBody").addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-summary-emp]");
+      if (!tr) return;
+      const empName = tr.dataset.summaryEmp;
+      const sel = $("filterEmployee");
+      sel.value = sel.value === empName ? "" : empName;
+      applyFilters();
+    });
+
     // Table delegations
     $("tableBody").addEventListener("click", (e) => {
       const editBtn = e.target.closest("[data-edit-row]");
@@ -1437,6 +1681,7 @@
           if (rowObj) rowObj.cong = newVal;
           showToast(`Đã đổi hàng ${rNum} → "${newVal || "(Trống)"}"`, "success");
           applyFilters();
+          refreshBottomSummaryOnly();
         } catch (err) {
           showToast(`Lỗi cập nhật: ${err.message}`, "error");
         } finally {
