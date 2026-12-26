@@ -1089,13 +1089,19 @@
 
   function renderBottomSummary() {
     const card = $("bottomSummaryCard");
+    const topBtn = $("btnOpenBottomSummary");
     const bs = state.bottomSummary;
     if (!bs || bs.rows.length === 0) {
       card.classList.add("hidden");
+      topBtn?.classList.add("hidden");
       return;
     }
 
     card.classList.remove("hidden");
+    if (topBtn) {
+      topBtn.classList.remove("hidden");
+      topBtn.textContent = `📊 Bảng tổng hợp (${bs.rows.length})`;
+    }
     $("bottomSummaryRange").textContent = bs.rangeLabel;
     const quotaEl = $("bottomSummaryQuota");
     if (bs.quotaOff) {
@@ -1636,6 +1642,36 @@
     });
 
     $("btnCopySummary").addEventListener("click", copyOffSummary);
+
+    $("btnOpenBottomSummary").addEventListener("click", () => {
+      const card = $("bottomSummaryCard");
+      const wrap = $("bottomSummaryWrap");
+      if (card.classList.contains("hidden")) return;
+      wrap.classList.remove("hidden");
+      $("btnToggleBottomSummary").textContent = "Thu gọn";
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+      card.classList.remove("flash-highlight");
+      void card.offsetWidth;
+      card.classList.add("flash-highlight");
+      setTimeout(() => card.classList.remove("flash-highlight"), 1600);
+    });
+
+    $("btnPinBottomSummary").addEventListener("click", () => {
+      const card = $("bottomSummaryCard");
+      const tableCard = document.querySelector(".table-card");
+      if (!card || !tableCard) return;
+      const isPinnedTop = card.dataset.pinned === "top";
+      if (isPinnedTop) {
+        tableCard.insertAdjacentElement("afterend", card);
+        card.dataset.pinned = "bottom";
+        $("btnPinBottomSummary").textContent = "⬆️ Ghim lên trên";
+      } else {
+        tableCard.insertAdjacentElement("beforebegin", card);
+        card.dataset.pinned = "top";
+        $("btnPinBottomSummary").textContent = "⬇️ Đưa xuống dưới";
+      }
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
 
     $("chkSyncBottomSummary").addEventListener("change", renderBottomSummary);
     $("btnCopyBottomSummary").addEventListener("click", copyBottomSummary);

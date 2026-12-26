@@ -839,7 +839,13 @@ th.th-filtered .th-inner > span {
 /* Bottom Summary Table (B533:Q551) */
 .bottom-summary-card {
   margin-top: 16px;
+  margin-bottom: 16px;
   overflow: hidden;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.bottom-summary-card.flash-highlight {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35);
 }
 
 .bottom-summary-header {
