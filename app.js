@@ -205,6 +205,12 @@
     }
     if (!resp.ok) {
       const msg = json?.error?.message || `HTTP ${resp.status}`;
+      if (resp.status === 403 || msg.toLowerCase().includes("does not have permission")) {
+        const email = state.serviceAccount?.client_email || "Service Account";
+        throw new Error(
+          `Không có quyền ghi lên Google Sheet (${msg}). Hãy mở Google Sheet → Chia sẻ (Share) → cấp quyền "Người chỉnh sửa (Editor)" cho: ${email}`
+        );
+      }
       throw new Error(msg);
     }
     return json;
