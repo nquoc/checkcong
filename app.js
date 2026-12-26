@@ -6,6 +6,7 @@
     SA_JSON: "cc_web_sa_json",
     API_URL: "cc_web_api_url",
     LAST_SHEET: "cc_web_last_sheet",
+    THEME: "cc_web_theme",
   };
 
   const DEFAULT_SPREADSHEET_ID = "1mEuMm3Pntsn3HenWQ33aNlRG50W9daVM5HjrV9pmxY8";
@@ -56,6 +57,31 @@
     const badge = $("authStatusBadge");
     badge.textContent = text;
     badge.className = `status-pill status-${status}`;
+  }
+
+  function applyTheme(theme) {
+    const isDark = theme === "dark";
+    if (isDark) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    const btn = $("btnThemeToggle");
+    if (btn) {
+      btn.textContent = isDark ? "☀️ Sáng" : "🌙 Tối";
+      btn.title = isDark ? "Chuyển sang giao diện Sáng (Light)" : "Chuyển sang giao diện Tối (Dark)";
+    }
+    try {
+      localStorage.setItem(STORAGE_KEYS.THEME, isDark ? "dark" : "light");
+    } catch {}
+  }
+
+  function initTheme() {
+    let saved = "light";
+    try {
+      saved = localStorage.getItem(STORAGE_KEYS.THEME) || "light";
+    } catch {}
+    applyTheme(saved === "dark" ? "dark" : "light");
   }
 
   function colIndexToLetter(idx) {
@@ -1629,6 +1655,11 @@
   // Event Wiring
   // ==========================
   function wireEvents() {
+    $("btnThemeToggle")?.addEventListener("click", () => {
+      const curr = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      applyTheme(curr === "dark" ? "light" : "dark");
+    });
+
     $("sheetSelect").addEventListener("change", (e) => loadSheetData(e.target.value));
     $("btnRefresh").addEventListener("click", () => loadSheetData($("sheetSelect").value));
     $("btnAddRow").addEventListener("click", openAddModal);
@@ -2019,6 +2050,7 @@
   // ==========================
   // Boot
   // ==========================
+  initTheme();
   loadConfig();
   wireEvents();
   initLoadSpreadsheet();

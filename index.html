@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Quản Lý Chấm Công CS Miền Nam</title>
   <link rel="stylesheet" href="style.css" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("cc_web_theme");
+        if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <div class="app-shell">
@@ -36,6 +44,9 @@
         </button>
         <button id="btnSettings" class="btn btn-ghost" title="Cài đặt Service Account & Spreadsheet ID">
           ⚙ Cài đặt
+        </button>
+        <button id="btnThemeToggle" class="btn btn-ghost" title="Chuyển chế độ Sáng / Tối (Dark / Light)">
+          🌙 Tối
         </button>
       </div>
     </header>
