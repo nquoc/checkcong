@@ -1072,11 +1072,10 @@
     $("chkAll").checked = allChecked;
   }
 
-  function getVisibleBottomSummaryRows() {
+  function getVisibleBottomSummaryRows(applyTopFilters = true) {
     const bs = state.bottomSummary;
     if (!bs) return [];
-    const syncOn = $("chkSyncBottomSummary")?.checked;
-    if (!syncOn) return bs.rows;
+    if (!applyTopFilters) return bs.rows;
 
     const emp = $("filterEmployee").value;
     const area = $("filterArea").value;
@@ -1084,6 +1083,79 @@
       if (emp && r.name !== emp) return false;
       if (area && r.area !== area) return false;
       return true;
+    });
+  }
+
+  function renderSummaryTableMarkup({ headEl, bodyEl, footEl, bs, rows, selectedEmp }) {
+    const headCols = bs.columns
+      .map((col, idx) => {
+        const cls = idx === 0 ? "bs-text" : idx === 1 ? "bs-code" : "";
+        return `<th class="${cls}">${escapeHtml(col.header)}</th>`;
+      })
+      .join("");
+    headEl.innerHTML = `<tr><th class="bs-stt">STT</th>${headCols}</tr>`;
+
+    const offRemainColIdx = bs.columns.findIndex((c) => c.header.toUpperCase().includes("OFF CÒN LẠI"));
+
+    if (rows.length === 0) {
+      bodyEl.innerHTML = `<tr><td colspan="${bs.columns.length + 1}" class="empty-state">Không có nhân sự nào khớp bộ lọc phía trên.</td></tr>`;
+    } else {
+      bodyEl.innerHTML = rows
+        .map((r) => {
+          const isActive = selectedEmp && r.name === selectedEmp;
+          const tds = r.cells
+            .map((val, idx) => {
+              if (idx === 0) return `<td class="bs-text">${escapeHtml(val)}</td>`;
+              if (idx === 1) return `<td class="bs-code">${escapeHtml(val)}</td>`;
+              if (idx === offRemainColIdx && val !== "") {
+                const num = parseFloat(val);
+                const pillCls = num < 0 ? "sum-neg" : num > 0 ? "sum-pos" : "sum-zero";
+                return `<td><span class="sum-pill ${pillCls}">${escapeHtml(val)}</span></td>`;
+              }
+              return `<td>${escapeHtml(val)}</td>`;
+            })
+            .join("");
+          return `<tr class="${isActive ? "summary-row-active" : ""}" data-summary-emp="${escapeHtml(r.name)}" title="Bấm để lọc nhân sự này trên bảng chính"><td class="bs-stt">${escapeHtml(r.stt)}</td>${tds}</tr>`;
+        })
+        .join("");
+    }
+
+    if (bs.totalRow) {
+      const footTds = bs.totalRow.cells
+        .map((val, idx) => {
+          if (idx === 0) return `<td class="bs-text">${escapeHtml(val || "TỔNG CỘNG")}</td>`;
+          if (idx === 1) return `<td class="bs-code">${escapeHtml(val)}</td>`;
+          return `<td>${escapeHtml(val)}</td>`;
+        })
+        .join("");
+      footEl.innerHTML = `<tr><td class="bs-stt">∑</td>${footTds}</tr>`;
+    } else {
+      footEl.innerHTML = "";
+    }
+  }
+
+  function renderSummaryModal() {
+    const bs = state.bottomSummary;
+    if (!bs || bs.rows.length === 0) return;
+
+    $("summaryModalRange").textContent = bs.rangeLabel;
+    const quotaEl = $("summaryModalQuota");
+    if (bs.quotaOff) {
+      quotaEl.textContent = `TỔNG OFF: ${bs.quotaOff}`;
+      quotaEl.classList.remove("hidden");
+    } else {
+      quotaEl.classList.add("hidden");
+    }
+
+    const syncChecked = $("chkSyncSummaryModal")?.checked;
+    const rows = getVisibleBottomSummaryRows(Boolean(syncChecked));
+    renderSummaryTableMarkup({
+      headEl: $("summaryModalHead"),
+      bodyEl: $("summaryModalBody"),
+      footEl: $("summaryModalFoot"),
+      bs,
+      rows,
+      selectedEmp: $("filterEmployee").value,
     });
   }
 
@@ -1100,7 +1172,7 @@
     card.classList.remove("hidden");
     if (topBtn) {
       topBtn.classList.remove("hidden");
-      topBtn.textContent = `📊 Bảng tổng hợp (${bs.rows.length})`;
+      topBtn.textContent = `📊 Thống kê (${bs.rows.length})`;
     }
     $("bottomSummaryRange").textContent = bs.rangeLabel;
     const quotaEl = $("bottomSummaryQuota");
@@ -1111,62 +1183,28 @@
       quotaEl.classList.add("hidden");
     }
 
-    const headCols = bs.columns
-      .map((col, idx) => {
-        const cls = idx === 0 ? "bs-text" : idx === 1 ? "bs-code" : "";
-        return `<th class="${cls}">${escapeHtml(col.header)}</th>`;
-      })
-      .join("");
-    $("bottomSummaryHead").innerHTML = `<tr><th class="bs-stt">STT</th>${headCols}</tr>`;
+    const syncChecked = $("chkSyncBottomSummary")?.checked;
+    renderSummaryTableMarkup({
+      headEl: $("bottomSummaryHead"),
+      bodyEl: $("bottomSummaryBody"),
+      footEl: $("bottomSummaryFoot"),
+      bs,
+      rows: getVisibleBottomSummaryRows(Boolean(syncChecked)),
+      selectedEmp: $("filterEmployee").value,
+    });
 
-    const selectedEmp = $("filterEmployee").value;
-    const rows = getVisibleBottomSummaryRows();
-    const offRemainColIdx = bs.columns.findIndex((c) => c.header.toUpperCase().includes("OFF CÒN LẠI"));
-
-    if (rows.length === 0) {
-      $("bottomSummaryBody").innerHTML = `<tr><td colspan="${bs.columns.length + 1}" class="empty-state">Không có nhân sự nào khớp bộ lọc phía trên.</td></tr>`;
-    } else {
-      $("bottomSummaryBody").innerHTML = rows
-        .map((r) => {
-          const isActive = selectedEmp && r.name === selectedEmp;
-          const tds = r.cells
-            .map((val, idx) => {
-              if (idx === 0) return `<td class="bs-text">${escapeHtml(val)}</td>`;
-              if (idx === 1) return `<td class="bs-code">${escapeHtml(val)}</td>`;
-              if (idx === offRemainColIdx && val !== "") {
-                const num = parseFloat(val);
-                const pillCls = num < 0 ? "sum-neg" : num > 0 ? "sum-pos" : "sum-zero";
-                return `<td><span class="sum-pill ${pillCls}">${escapeHtml(val)}</span></td>`;
-              }
-              return `<td>${escapeHtml(val)}</td>`;
-            })
-            .join("");
-          return `<tr class="${isActive ? "summary-row-active" : ""}" data-summary-emp="${escapeHtml(r.name)}" title="Bấm để lọc / bỏ lọc nhân sự này ở bảng trên"><td class="bs-stt">${escapeHtml(r.stt)}</td>${tds}</tr>`;
-        })
-        .join("");
-    }
-
-    if (bs.totalRow) {
-      const footTds = bs.totalRow.cells
-        .map((val, idx) => {
-          if (idx === 0) return `<td class="bs-text">${escapeHtml(val || "TỔNG CỘNG")}</td>`;
-          if (idx === 1) return `<td class="bs-code">${escapeHtml(val)}</td>`;
-          return `<td>${escapeHtml(val)}</td>`;
-        })
-        .join("");
-      $("bottomSummaryFoot").innerHTML = `<tr><td class="bs-stt">∑</td>${footTds}</tr>`;
-    } else {
-      $("bottomSummaryFoot").innerHTML = "";
+    if (!$("summaryModal").classList.contains("hidden")) {
+      renderSummaryModal();
     }
   }
 
-  async function copyBottomSummary() {
+  async function copyBottomSummary(applyTopFilters = true) {
     const bs = state.bottomSummary;
     if (!bs || bs.rows.length === 0) {
-      showToast("Không có bảng tổng hợp để copy!", "error");
+      showToast("Không có bảng thống kê để copy!", "error");
       return;
     }
-    const rows = getVisibleBottomSummaryRows();
+    const rows = getVisibleBottomSummaryRows(applyTopFilters);
     const lines = [
       ["STT", ...bs.columns.map((c) => c.header)].join("\t"),
       ...rows.map((r) => [r.stt, ...r.cells].join("\t")),
@@ -1177,9 +1215,9 @@
     const text = lines.join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      showToast(`Đã copy bảng tổng hợp (${bs.rangeLabel}) dạng Excel/TSV!`, "success");
+      showToast(`Đã copy bảng thống kê (${bs.rangeLabel}) dạng Excel/TSV!`, "success");
     } catch {
-      prompt("Copy bảng tổng hợp dưới đây:", text);
+      prompt("Copy bảng thống kê dưới đây:", text);
     }
   }
 
@@ -1644,16 +1682,27 @@
     $("btnCopySummary").addEventListener("click", copyOffSummary);
 
     $("btnOpenBottomSummary").addEventListener("click", () => {
-      const card = $("bottomSummaryCard");
-      const wrap = $("bottomSummaryWrap");
-      if (card.classList.contains("hidden")) return;
-      wrap.classList.remove("hidden");
-      $("btnToggleBottomSummary").textContent = "Thu gọn";
-      card.scrollIntoView({ behavior: "smooth", block: "start" });
-      card.classList.remove("flash-highlight");
-      void card.offsetWidth;
-      card.classList.add("flash-highlight");
-      setTimeout(() => card.classList.remove("flash-highlight"), 1600);
+      if (!state.bottomSummary || state.bottomSummary.rows.length === 0) {
+        showToast("Sheet hiện tại chưa có bảng thống kê tổng hợp.", "error");
+        return;
+      }
+      renderSummaryModal();
+      $("summaryModal").classList.remove("hidden");
+    });
+
+    $("chkSyncSummaryModal").addEventListener("change", renderSummaryModal);
+    $("btnCopySummaryModal").addEventListener("click", () =>
+      copyBottomSummary(Boolean($("chkSyncSummaryModal").checked))
+    );
+    $("summaryModalBody").addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-summary-emp]");
+      if (!tr) return;
+      const empName = tr.dataset.summaryEmp;
+      const sel = $("filterEmployee");
+      sel.value = sel.value === empName ? "" : empName;
+      $("summaryModal").classList.add("hidden");
+      applyFilters();
+      showToast(sel.value ? `Đã lọc nhân sự: ${sel.value}` : "Đã bỏ lọc nhân sự", "info");
     });
 
     $("btnPinBottomSummary").addEventListener("click", () => {
@@ -1674,7 +1723,9 @@
     });
 
     $("chkSyncBottomSummary").addEventListener("change", renderBottomSummary);
-    $("btnCopyBottomSummary").addEventListener("click", copyBottomSummary);
+    $("btnCopyBottomSummary").addEventListener("click", () =>
+      copyBottomSummary(Boolean($("chkSyncBottomSummary").checked))
+    );
     $("btnToggleBottomSummary").addEventListener("click", () => {
       const wrap = $("bottomSummaryWrap");
       const hidden = wrap.classList.toggle("hidden");

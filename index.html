@@ -28,8 +28,8 @@
         <button id="btnRefresh" class="btn btn-secondary" title="Tải lại dữ liệu mới nhất từ Google Sheets">
           ↻ Tải lại
         </button>
-        <button id="btnOpenBottomSummary" class="btn btn-secondary hidden" title="Nhảy tới Bảng tổng hợp phía dưới (B..Q)">
-          📊 Bảng tổng hợp
+        <button id="btnOpenBottomSummary" class="btn btn-secondary hidden" title="Mở popup Bảng thống kê tổng hợp (B..Q)">
+          📊 Thống kê
         </button>
         <button id="btnAddRow" class="btn btn-primary">
           + Thêm dòng
@@ -402,6 +402,42 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-ghost" data-close="bulkModal">Hủy</button>
         <button type="submit" form="bulkForm" class="btn btn-primary">💾 Áp dụng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Summary Statistics Popup (B..Q) -->
+  <div id="summaryModal" class="modal-backdrop hidden">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div class="bottom-summary-title-wrap">
+          <h2>📊 Bảng Thống Kê Tổng Hợp</h2>
+          <span id="summaryModalRange" class="meta-pill">B533:Q551</span>
+          <span id="summaryModalQuota" class="meta-pill hidden">TỔNG OFF: 6.0</span>
+        </div>
+        <button class="modal-close" data-close="summaryModal">✕</button>
+      </div>
+      <div class="summary-modal-toolbar">
+        <span class="bottom-summary-tip">Bấm vào 1 nhân sự để lọc nhân sự đó trên bảng chính</span>
+        <div class="bottom-summary-actions">
+          <label class="inline-chk small-chk" title="Chỉ hiện nhân sự / khu vực đang chọn ngoài bộ lọc">
+            <input type="checkbox" id="chkSyncSummaryModal" />
+            Theo bộ lọc ngoài
+          </label>
+          <button type="button" id="btnCopySummaryModal" class="btn btn-secondary btn-sm">📋 Copy bảng thống kê</button>
+        </div>
+      </div>
+      <div class="modal-body modal-body-table">
+        <div class="table-wrap summary-modal-wrap">
+          <table class="bottom-summary-table">
+            <thead id="summaryModalHead"></thead>
+            <tbody id="summaryModalBody"></tbody>
+            <tfoot id="summaryModalFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close="summaryModal">Đóng</button>
       </div>
     </div>
   </div>
