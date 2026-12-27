@@ -618,6 +618,7 @@ th.th-filtered .th-inner > span {
   position: fixed;
   z-index: 80;
   width: 312px;
+  max-height: calc(100vh - 16px);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -764,11 +765,13 @@ th.th-filtered .th-inner > span {
 .link-btn:hover { text-decoration: underline; }
 
 .cfm-list {
-  max-height: 220px;
+  max-height: 170px;
+  min-height: 80px;
   overflow-y: auto;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   padding: 4px 6px;
+  flex: 1 1 auto;
 }
 
 .cfm-item {

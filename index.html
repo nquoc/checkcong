@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Quản Lý Chấm Công CS Miền Nam</title>
-  <link rel="stylesheet" href="style.css?v=20261227a" />
+  <link rel="stylesheet" href="style.css?v=20261227b" />
   <script>
     (function () {
       try {
@@ -528,10 +528,10 @@
       <button type="button" class="btn btn-secondary btn-xs" id="cfmSortDesc">↓ Giảm dần (Z–A)</button>
     </div>
     <div id="cfmNumWrap" class="cfm-num-wrap hidden">
-      <div class="cfm-num-title">Lọc theo điều kiện số:</div>
+      <div id="cfmNumTitle" class="cfm-num-title">Lọc theo điều kiện số:</div>
       <div class="cfm-num-row">
         <select id="cfmNumOp">
-          <option value="">-- Điều kiện số --</option>
+          <option value="">-- Điều kiện --</option>
           <option value="gte">&gt;= (Từ ... trở lên)</option>
           <option value="gt">&gt; (Lớn hơn)</option>
           <option value="lte">&lt;= (Nhỏ hơn / bằng)</option>
@@ -539,20 +539,13 @@
           <option value="eq">= (Bằng)</option>
           <option value="neq">!= (Khác)</option>
           <option value="between">Trong khoảng</option>
-          <option value="nonempty">Có số (&gt; 0)</option>
+          <option value="nonempty">Có giá trị (&gt; 0)</option>
           <option value="empty">Trống / = 0</option>
         </select>
-        <input id="cfmNumVal" type="number" step="any" placeholder="Số..." />
-        <input id="cfmNumVal2" type="number" step="any" class="hidden" placeholder="Đến..." />
+        <input id="cfmNumVal" type="text" inputmode="decimal" placeholder="Số hoặc 9:10" />
+        <input id="cfmNumVal2" type="text" inputmode="decimal" class="hidden" placeholder="Đến..." />
       </div>
-      <div id="cfmNumQuick" class="cfm-num-quick hidden">
-        <button type="button" class="btn btn-xs btn-secondary" data-num-preset="gt:0">&gt; 0</button>
-        <button type="button" class="btn btn-xs cfm-preset-off" data-num-preset="gte:10">&gt;= 10p</button>
-        <button type="button" class="btn btn-xs btn-secondary" data-num-preset="lt:10">&lt; 10p</button>
-        <button type="button" class="btn btn-xs btn-secondary" data-num-preset="gte:30">&gt;= 30p</button>
-        <button type="button" class="btn btn-xs btn-secondary" data-num-preset="gte:60">&gt;= 60p</button>
-        <button type="button" class="btn btn-xs btn-ghost" data-num-preset="empty:">= 0 / Trống</button>
-      </div>
+      <div id="cfmNumQuick" class="cfm-num-quick hidden"></div>
     </div>
     <div class="cfm-search-wrap">
       <input type="text" id="cfmSearch" placeholder="Tìm giá trị trong cột..." />
@@ -576,6 +569,6 @@
   <div id="toastContainer" class="toast-container"></div>
 
   <script src="config.js" onerror="window.APP_CONFIG=window.APP_CONFIG||{DEFAULT_SPREADSHEET_ID:'1mEuMm3Pntsn3HenWQ33aNlRG50W9daVM5HjrV9pmxY8',DEFAULT_SERVICE_ACCOUNT:null};"></script>
-  <script src="app.js?v=20261227a"></script>
+  <script src="app.js?v=20261227b"></script>
 </body>
 </html>

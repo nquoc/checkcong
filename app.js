@@ -733,10 +733,48 @@
     });
   }
 
-  const NUMERIC_FILTER_COLS = new Set(["aiLate", "aiEarly", "penalty", "hoursAct", "rowNumber", "dateLabel"]);
+  const NUMERIC_FILTER_COLS = new Set(["aiLate", "aiEarly", "penalty", "hoursAct", "timeRange", "rowNumber", "dateLabel"]);
   const AI_PENALTY_COLS = new Set(["aiLate", "aiEarly", "penalty"]);
+  const TIME_FILTER_COLS = new Set(["hoursAct", "timeRange"]);
+
+  function parseTimeToMinutes(rawStr) {
+    const clean = String(rawStr ?? "").trim();
+    if (!clean) return null;
+    const colonMatch = clean.match(/^(\d{1,3})\s*:\s*(\d{1,2})(?::\d{1,2})?$/);
+    if (colonMatch) {
+      const h = parseInt(colonMatch[1], 10);
+      const m = parseInt(colonMatch[2], 10);
+      if (m >= 0 && m < 60) return h * 60 + m;
+      return null;
+    }
+    const hMatch = clean.match(/^(\d{1,3})\s*h\s*(\d{0,2})$/i);
+    if (hMatch) {
+      const h = parseInt(hMatch[1], 10);
+      const m = hMatch[2] ? parseInt(hMatch[2], 10) : 0;
+      if (m >= 0 && m < 60) return h * 60 + m;
+      return null;
+    }
+    const num = parseFloat(clean);
+    return Number.isFinite(num) ? Math.round(num * 60) : null;
+  }
+
+  function parseFilterInputVal(rawStr, colKey) {
+    const clean = String(rawStr ?? "").trim();
+    if (!clean) return NaN;
+    if (TIME_FILTER_COLS.has(colKey)) {
+      const mins = parseTimeToMinutes(clean);
+      return mins === null ? NaN : mins;
+    }
+    return parseFloat(clean);
+  }
 
   function getNumericMetric(r, colKey) {
+    if (colKey === "hoursAct") {
+      return parseTimeToMinutes(r.totalHours);
+    }
+    if (colKey === "timeRange") {
+      return parseTimeToMinutes(r.inTime);
+    }
     let raw = "";
     switch (colKey) {
       case "aiLate":
@@ -747,9 +785,6 @@
         break;
       case "penalty":
         raw = r.penalty;
-        break;
-      case "hoursAct":
-        raw = r.actCount;
         break;
       case "rowNumber":
         return r.rowNumber;
@@ -844,8 +879,14 @@
         return r.aiEarly === "" ? -1 : parseFloat(r.aiEarly) || 0;
       case "penalty":
         return r.penalty === "" ? -1 : parseFloat(r.penalty) || 0;
-      case "hoursAct":
-        return parseFloat(r.actCount) || 0;
+      case "hoursAct": {
+        const mins = parseTimeToMinutes(r.totalHours);
+        return mins === null ? -1 : mins;
+      }
+      case "timeRange": {
+        const mins = parseTimeToMinutes(r.inTime);
+        return mins === null ? -1 : mins;
+      }
       default:
         return getColFilterValue(r, colKey).toLowerCase();
     }
@@ -967,6 +1008,11 @@
       if (colKey === "rowNumber" || AI_PENALTY_COLS.has(colKey)) {
         return (parseFloat(a) || 0) - (parseFloat(b) || 0);
       }
+      if (TIME_FILTER_COLS.has(colKey)) {
+        const ma = parseTimeToMinutes(a.split(" ")[0]);
+        const mb = parseTimeToMinutes(b.split(" ")[0]);
+        if (ma !== null && mb !== null) return ma - mb;
+      }
       return a.localeCompare(b, "vi");
     });
 
@@ -976,14 +1022,72 @@
     // Show 1-click OFF / Leave preset bar only on the "Chấm công" column
     $("cfmPresets").classList.toggle("hidden", colKey !== "cong");
 
-    // Show numeric comparison filter (>=, >, <, <=, ...) for numeric columns
+    // Show numeric / time comparison filter (>=, >, <, <=, ...)
     const isNumCol = NUMERIC_FILTER_COLS.has(colKey);
     $("cfmNumWrap").classList.toggle("hidden", !isNumCol);
-    $("cfmNumQuick").classList.toggle("hidden", !AI_PENALTY_COLS.has(colKey));
+
+    if (colKey === "hoursAct") {
+      $("cfmNumTitle").textContent = "Lọc Tổng giờ làm (VD: 9:10 hoặc 9h30):";
+      $("cfmNumVal").placeholder = "VD: 9:10";
+      $("cfmNumVal2").placeholder = "Đến (VD: 10:00)";
+    } else if (colKey === "timeRange") {
+      $("cfmNumTitle").textContent = "Lọc Giờ vào (VD: 9:30):";
+      $("cfmNumVal").placeholder = "VD: 9:30";
+      $("cfmNumVal2").placeholder = "Đến (VD: 10:00)";
+    } else if (AI_PENALTY_COLS.has(colKey)) {
+      $("cfmNumTitle").textContent = "Lọc theo số phút:";
+      $("cfmNumVal").placeholder = "VD: 10";
+      $("cfmNumVal2").placeholder = "Đến...";
+    } else {
+      $("cfmNumTitle").textContent = "Lọc theo điều kiện số:";
+      $("cfmNumVal").placeholder = "Số...";
+      $("cfmNumVal2").placeholder = "Đến...";
+    }
+
+    const quickPresetsByCol = AI_PENALTY_COLS.has(colKey)
+      ? [
+          { op: "gt", raw: "0", label: "> 0" },
+          { op: "gte", raw: "10", label: ">= 10p", cls: "cfm-preset-off" },
+          { op: "lt", raw: "10", label: "< 10p" },
+          { op: "gte", raw: "30", label: ">= 30p" },
+          { op: "gte", raw: "60", label: ">= 60p" },
+          { op: "empty", raw: "", label: "= 0 / Trống", cls: "btn-ghost" },
+        ]
+      : colKey === "hoursAct"
+      ? [
+          { op: "gte", raw: "9:10", label: ">= 9:10", cls: "cfm-preset-off" },
+          { op: "gte", raw: "9:00", label: ">= 9:00" },
+          { op: "gte", raw: "8:30", label: ">= 8:30" },
+          { op: "lt", raw: "8:00", label: "< 8:00" },
+          { op: "empty", raw: "", label: "= 0:00", cls: "btn-ghost" },
+        ]
+      : colKey === "timeRange"
+      ? [
+          { op: "gt", raw: "9:30", label: "Vào > 9:30", cls: "cfm-preset-off" },
+          { op: "gte", raw: "9:00", label: "Vào >= 9:00" },
+          { op: "gt", raw: "8:30", label: "Vào > 8:30" },
+          { op: "empty", raw: "", label: "= 0:00", cls: "btn-ghost" },
+        ]
+      : [];
+
+    const quickWrap = $("cfmNumQuick");
+    if (quickPresetsByCol.length > 0) {
+      quickWrap.innerHTML = quickPresetsByCol
+        .map(
+          (p) =>
+            `<button type="button" class="btn btn-xs ${p.cls || "btn-secondary"}" data-num-preset="${p.op}:${escapeHtml(p.raw)}">${escapeHtml(p.label)}</button>`
+        )
+        .join("");
+      quickWrap.classList.remove("hidden");
+    } else {
+      quickWrap.innerHTML = "";
+      quickWrap.classList.add("hidden");
+    }
+
     const existingNum = state.numericFilters[colKey];
     $("cfmNumOp").value = existingNum?.op || "";
-    $("cfmNumVal").value = existingNum && Number.isFinite(existingNum.val1) ? String(existingNum.val1) : "";
-    $("cfmNumVal2").value = existingNum && Number.isFinite(existingNum.val2) ? String(existingNum.val2) : "";
+    $("cfmNumVal").value = existingNum?.raw1 ?? (existingNum && Number.isFinite(existingNum.val1) ? String(existingNum.val1) : "");
+    $("cfmNumVal2").value = existingNum?.raw2 ?? (existingNum && Number.isFinite(existingNum.val2) ? String(existingNum.val2) : "");
     syncNumFilterInputsVisibility();
 
     const existing = state.columnFilters[colKey];
@@ -995,10 +1099,10 @@
     const rect = anchorBtn.getBoundingClientRect();
     const menuW = 312;
     const left = Math.min(Math.max(8, rect.left - menuW + rect.width + 20), window.innerWidth - menuW - 8);
-    const top = Math.min(rect.bottom + 4, window.innerHeight - 460);
+    const top = Math.min(rect.bottom + 4, window.innerHeight - 480);
     menu.style.left = `${left}px`;
     menu.style.top = `${Math.max(8, top)}px`;
-    if (isNumCol && AI_PENALTY_COLS.has(colKey)) {
+    if (isNumCol && (AI_PENALTY_COLS.has(colKey) || TIME_FILTER_COLS.has(colKey))) {
       $("cfmNumOp").focus();
     } else {
       $("cfmSearch").focus();
@@ -1872,20 +1976,27 @@
 
       if (NUMERIC_FILTER_COLS.has(colKey)) {
         const op = $("cfmNumOp").value;
-        const v1 = parseFloat($("cfmNumVal").value);
-        const v2 = parseFloat($("cfmNumVal2").value);
+        const raw1 = $("cfmNumVal").value.trim();
+        const raw2 = $("cfmNumVal2").value.trim();
+        const v1 = parseFilterInputVal(raw1, colKey);
+        const v2 = parseFilterInputVal(raw2, colKey);
         const needsVal1 = op && op !== "empty" && op !== "nonempty";
         if (!op) {
           delete state.numericFilters[colKey];
         } else if (op === "between" && (!Number.isFinite(v1) || !Number.isFinite(v2))) {
-          showToast("Hãy nhập đủ 2 mốc số cho khoảng lọc!", "error");
+          showToast("Hãy nhập đủ 2 mốc giá trị hợp lệ (VD: 8:30 và 9:30)!", "error");
           return;
         } else if (needsVal1 && !Number.isFinite(v1)) {
-          showToast("Hãy nhập giá trị số cần so sánh!", "error");
+          showToast(
+            TIME_FILTER_COLS.has(colKey)
+              ? "Hãy nhập giờ hợp lệ (VD: 9:10 hoặc 9:30)!"
+              : "Hãy nhập giá trị số cần so sánh!",
+            "error"
+          );
           $("cfmNumVal").focus();
           return;
         } else {
-          state.numericFilters[colKey] = { op, val1: v1, val2: v2 };
+          state.numericFilters[colKey] = { op, raw1, raw2, val1: v1, val2: v2 };
         }
       }
 
@@ -1918,21 +2029,24 @@
       });
     });
 
-    document.querySelectorAll("[data-num-preset]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (!state.activeFilterCol) return;
-        const [op, valStr] = btn.dataset.numPreset.split(":");
-        const colKey = state.activeFilterCol;
-        state.numericFilters[colKey] = {
-          op,
-          val1: valStr !== "" ? parseFloat(valStr) : NaN,
-          val2: NaN,
-        };
-        delete state.columnFilters[colKey];
-        $("colFilterMenu").classList.add("hidden");
-        state.activeFilterCol = null;
-        applyFilters();
-      });
+    $("cfmNumQuick").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-num-preset]");
+      if (!btn || !state.activeFilterCol) return;
+      const idxColon = btn.dataset.numPreset.indexOf(":");
+      const op = btn.dataset.numPreset.slice(0, idxColon);
+      const valStr = btn.dataset.numPreset.slice(idxColon + 1);
+      const colKey = state.activeFilterCol;
+      state.numericFilters[colKey] = {
+        op,
+        raw1: valStr,
+        raw2: "",
+        val1: valStr !== "" ? parseFilterInputVal(valStr, colKey) : NaN,
+        val2: NaN,
+      };
+      delete state.columnFilters[colKey];
+      $("colFilterMenu").classList.add("hidden");
+      state.activeFilterCol = null;
+      applyFilters();
     });
 
     $("cfmPickOff").addEventListener("click", () => {
