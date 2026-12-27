@@ -553,7 +553,22 @@ tbody tr.row-is-off { background: var(--row-off); }
 .col-date { min-width: 82px; white-space: nowrap; }
 .col-time { min-width: 86px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .col-act { min-width: 72px; white-space: nowrap; }
-.col-ai { min-width: 108px; white-space: nowrap; }
+.col-late,
+.col-early,
+.col-penalty {
+  min-width: 84px;
+  max-width: 118px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+thead th.col-late .th-inner > span,
+thead th.col-early .th-inner > span,
+thead th.col-penalty .th-inner > span {
+  white-space: normal;
+  line-height: 1.2;
+  text-align: left;
+}
 .col-cong { min-width: 88px; }
 .col-note { min-width: 160px; max-width: 280px; }
 .col-check { min-width: 120px; max-width: 190px; }
@@ -601,7 +616,7 @@ th.th-filtered .th-inner > span {
 .col-filter-menu {
   position: fixed;
   z-index: 80;
-  width: 280px;
+  width: 312px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -635,6 +650,63 @@ th.th-filtered .th-inner > span {
 
 .cfm-search-wrap {
   padding: 6px 10px;
+}
+
+.cfm-num-wrap {
+  padding: 7px 10px 4px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-top: 6px;
+  background: var(--surface-2);
+}
+
+.cfm-num-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.cfm-num-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.cfm-num-row select {
+  flex: 1 1 56%;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+}
+
+.cfm-num-row input {
+  flex: 1 1 44%;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+}
+
+.cfm-num-row select:focus,
+.cfm-num-row input:focus {
+  border-color: var(--primary);
+}
+
+.cfm-num-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
 }
 
 .cfm-search-wrap input {

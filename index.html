@@ -213,10 +213,22 @@
                   <button type="button" class="th-filter-btn" data-col-filter="hoursAct" title="Lọc / Sắp xếp Giờ / Act">▾</button>
                 </div>
               </th>
-              <th class="col-ai">
+              <th class="col-late">
                 <div class="th-inner">
-                  <span>Muộn / Sớm / Phạt</span>
-                  <button type="button" class="th-filter-btn" data-col-filter="penaltyGroup" title="Lọc / Sắp xếp Muộn / Sớm / Phạt">▾</button>
+                  <span>AI check đi muộn</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="aiLate" title="Lọc (>=, <, ...) / Sắp xếp AI check đi muộn">▾</button>
+                </div>
+              </th>
+              <th class="col-early">
+                <div class="th-inner">
+                  <span>AI check về sớm</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="aiEarly" title="Lọc (>=, <, ...) / Sắp xếp AI check về sớm">▾</button>
+                </div>
+              </th>
+              <th class="col-penalty">
+                <div class="th-inner">
+                  <span>Phạt Thời gian đi muộn về sớm</span>
+                  <button type="button" class="th-filter-btn" data-col-filter="penalty" title="Lọc (>=, <, ...) / Sắp xếp Phạt thời gian">▾</button>
                 </div>
               </th>
               <th class="col-cong">
@@ -242,7 +254,7 @@
           </thead>
           <tbody id="tableBody">
             <tr>
-              <td colspan="11" class="empty-state">Đang tải dữ liệu từ Google Sheets...</td>
+              <td colspan="13" class="empty-state">Đang tải dữ liệu từ Google Sheets...</td>
             </tr>
           </tbody>
         </table>
@@ -514,6 +526,33 @@
     <div class="cfm-sort-row">
       <button type="button" class="btn btn-secondary btn-xs" id="cfmSortAsc">↑ Tăng dần (A–Z)</button>
       <button type="button" class="btn btn-secondary btn-xs" id="cfmSortDesc">↓ Giảm dần (Z–A)</button>
+    </div>
+    <div id="cfmNumWrap" class="cfm-num-wrap hidden">
+      <div class="cfm-num-title">Lọc theo điều kiện số:</div>
+      <div class="cfm-num-row">
+        <select id="cfmNumOp">
+          <option value="">-- Điều kiện số --</option>
+          <option value="gte">&gt;= (Từ ... trở lên)</option>
+          <option value="gt">&gt; (Lớn hơn)</option>
+          <option value="lte">&lt;= (Nhỏ hơn / bằng)</option>
+          <option value="lt">&lt; (Nhỏ hơn)</option>
+          <option value="eq">= (Bằng)</option>
+          <option value="neq">!= (Khác)</option>
+          <option value="between">Trong khoảng</option>
+          <option value="nonempty">Có số (&gt; 0)</option>
+          <option value="empty">Trống / = 0</option>
+        </select>
+        <input id="cfmNumVal" type="number" step="any" placeholder="Số..." />
+        <input id="cfmNumVal2" type="number" step="any" class="hidden" placeholder="Đến..." />
+      </div>
+      <div id="cfmNumQuick" class="cfm-num-quick hidden">
+        <button type="button" class="btn btn-xs btn-secondary" data-num-preset="gt:0">&gt; 0</button>
+        <button type="button" class="btn btn-xs cfm-preset-off" data-num-preset="gte:10">&gt;= 10p</button>
+        <button type="button" class="btn btn-xs btn-secondary" data-num-preset="lt:10">&lt; 10p</button>
+        <button type="button" class="btn btn-xs btn-secondary" data-num-preset="gte:30">&gt;= 30p</button>
+        <button type="button" class="btn btn-xs btn-secondary" data-num-preset="gte:60">&gt;= 60p</button>
+        <button type="button" class="btn btn-xs btn-ghost" data-num-preset="empty:">= 0 / Trống</button>
+      </div>
     </div>
     <div class="cfm-search-wrap">
       <input type="text" id="cfmSearch" placeholder="Tìm giá trị trong cột..." />

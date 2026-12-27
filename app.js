@@ -35,6 +35,7 @@
     selectedRows: new Set(),
     quickMode: "all",
     columnFilters: {}, // { colKey: Set<string> }
+    numericFilters: {}, // { colKey: { op, val1, val2 } }
     sortState: null, // { colKey, dir: 'asc' | 'desc' }
     activeFilterCol: null,
     activeFilterDraft: new Set(),
@@ -526,7 +527,7 @@
     state.selectedRows.clear();
     localStorage.setItem(STORAGE_KEYS.LAST_SHEET, sheetTitle);
 
-    $("tableBody").innerHTML = `<tr><td colspan="11" class="empty-state">Đang tải dữ liệu "${escapeHtml(sheetTitle)}"...</td></tr>`;
+    $("tableBody").innerHTML = `<tr><td colspan="13" class="empty-state">Đang tải dữ liệu "${escapeHtml(sheetTitle)}"...</td></tr>`;
 
     const maxCols = Math.min(Math.max(sheetObj.colCount, 24), 32);
     const endColLetter = colIndexToLetter(maxCols - 1);
@@ -625,6 +626,7 @@
     state.summaryStartRow = summaryStartRow;
     state.bottomSummary = summaryStartIdx >= 0 ? parseBottomSummaryBlock(valRows, summaryStartIdx, 1) : null;
     state.columnFilters = {};
+    state.numericFilters = {};
     state.sortState = null;
 
     populateFilterDropdowns();
@@ -731,6 +733,68 @@
     });
   }
 
+  const NUMERIC_FILTER_COLS = new Set(["aiLate", "aiEarly", "penalty", "hoursAct", "rowNumber", "dateLabel"]);
+  const AI_PENALTY_COLS = new Set(["aiLate", "aiEarly", "penalty"]);
+
+  function getNumericMetric(r, colKey) {
+    let raw = "";
+    switch (colKey) {
+      case "aiLate":
+        raw = r.aiLate;
+        break;
+      case "aiEarly":
+        raw = r.aiEarly;
+        break;
+      case "penalty":
+        raw = r.penalty;
+        break;
+      case "hoursAct":
+        raw = r.actCount;
+        break;
+      case "rowNumber":
+        return r.rowNumber;
+      case "dateLabel":
+        raw = r.day;
+        break;
+      default:
+        return null;
+    }
+    const clean = String(raw ?? "").trim();
+    if (clean === "") return null;
+    const n = parseFloat(clean);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function matchesNumericFilter(r, colKey, cond) {
+    if (!cond || !cond.op) return true;
+    const num = getNumericMetric(r, colKey);
+    const v1 = cond.val1;
+    const v2 = cond.val2;
+
+    switch (cond.op) {
+      case "empty":
+        return num === null || num === 0;
+      case "nonempty":
+        return num !== null && num > 0;
+      case "gt":
+        return num !== null && Number.isFinite(v1) && num > v1;
+      case "gte":
+        return num !== null && Number.isFinite(v1) && num >= v1;
+      case "lt":
+        return num !== null && Number.isFinite(v1) && num < v1;
+      case "lte":
+        return num !== null && Number.isFinite(v1) && num <= v1;
+      case "eq":
+        return num !== null && Number.isFinite(v1) && num === v1;
+      case "neq":
+        return num !== null && Number.isFinite(v1) && num !== v1;
+      case "between":
+        return num !== null && Number.isFinite(v1) && Number.isFinite(v2) && num >= Math.min(v1, v2) && num <= Math.max(v1, v2);
+      default:
+        return true;
+    }
+  }
+
   function getColFilterValue(r, colKey) {
     switch (colKey) {
       case "rowNumber":
@@ -743,15 +807,17 @@
         return `${r.inTime || "—"} → ${r.outTime || "—"}`;
       case "hoursAct":
         return `${r.totalHours || "0:00"} (${r.actCount || "0"} act)`;
-      case "penaltyGroup": {
-        const p = parseFloat(r.penalty) || 0;
-        const l = parseFloat(r.aiLate) || 0;
-        const e = parseFloat(r.aiEarly) || 0;
-        if (p <= 0 && l <= 0 && e <= 0) return "0p (Đúng giờ / Nghỉ)";
-        const tags = [];
-        if (l > 0) tags.push(`Muộn ${l}p`);
-        if (e > 0) tags.push(`Sớm ${e}p`);
-        return `Phạt ${p}p (${tags.join(", ")})`;
+      case "aiLate": {
+        const clean = String(r.aiLate || "").trim();
+        return clean === "" ? "(Trống)" : clean;
+      }
+      case "aiEarly": {
+        const clean = String(r.aiEarly || "").trim();
+        return clean === "" ? "(Trống)" : clean;
+      }
+      case "penalty": {
+        const clean = String(r.penalty || "").trim();
+        return clean === "" ? "(Trống)" : clean;
       }
       case "cong":
         return r.cong || "(Trống)";
@@ -772,8 +838,12 @@
         const d = parseInt(r.day, 10) || 0;
         return d >= 26 ? d : d + 31; // Sort cycle order: 26..30 then 1..25
       }
-      case "penaltyGroup":
-        return parseFloat(r.penalty) || 0;
+      case "aiLate":
+        return r.aiLate === "" ? -1 : parseFloat(r.aiLate) || 0;
+      case "aiEarly":
+        return r.aiEarly === "" ? -1 : parseFloat(r.aiEarly) || 0;
+      case "penalty":
+        return r.penalty === "" ? -1 : parseFloat(r.penalty) || 0;
       case "hoursAct":
         return parseFloat(r.actCount) || 0;
       default:
@@ -785,6 +855,12 @@
     for (const [colKey, allowedSet] of Object.entries(state.columnFilters)) {
       if (colKey === excludeCol) continue;
       if (allowedSet && !allowedSet.has(getColFilterValue(r, colKey))) {
+        return false;
+      }
+    }
+    for (const [colKey, cond] of Object.entries(state.numericFilters)) {
+      if (colKey === excludeCol) continue;
+      if (cond && !matchesNumericFilter(r, colKey, cond)) {
         return false;
       }
     }
@@ -831,7 +907,7 @@
   function updateHeaderFilterIndicators() {
     document.querySelectorAll(".th-filter-btn").forEach((btn) => {
       const colKey = btn.dataset.colFilter;
-      const hasFilter = Boolean(state.columnFilters[colKey]);
+      const hasFilter = Boolean(state.columnFilters[colKey]) || Boolean(state.numericFilters[colKey]);
       const isSorted = state.sortState?.colKey === colKey;
       btn.classList.toggle("active", hasFilter);
       btn.classList.toggle("sorted", isSorted && !hasFilter);
@@ -846,11 +922,20 @@
     dateLabel: "Ngày / Thứ",
     timeRange: "Vào - Ra",
     hoursAct: "Giờ / Act",
-    penaltyGroup: "Muộn / Sớm / Phạt",
+    aiLate: "AI check đi muộn",
+    aiEarly: "AI check về sớm",
+    penalty: "Phạt Thời gian đi muộn về sớm",
     cong: "Chấm công",
     noteStatus: "Ghi chú",
     checkStatus: "Check / Giải trình",
   };
+
+  function syncNumFilterInputsVisibility() {
+    const op = $("cfmNumOp").value;
+    const hideVal1 = !op || op === "empty" || op === "nonempty";
+    $("cfmNumVal").classList.toggle("hidden", hideVal1);
+    $("cfmNumVal2").classList.toggle("hidden", op !== "between");
+  }
 
   function openColFilterMenu(colKey, anchorBtn) {
     const menu = $("colFilterMenu");
@@ -879,7 +964,9 @@
     const uniqueVals = Array.from(counts.keys()).sort((a, b) => {
       if (a === "(Trống)") return 1;
       if (b === "(Trống)") return -1;
-      if (colKey === "rowNumber") return parseInt(a, 10) - parseInt(b, 10);
+      if (colKey === "rowNumber" || AI_PENALTY_COLS.has(colKey)) {
+        return (parseFloat(a) || 0) - (parseFloat(b) || 0);
+      }
       return a.localeCompare(b, "vi");
     });
 
@@ -889,6 +976,16 @@
     // Show 1-click OFF / Leave preset bar only on the "Chấm công" column
     $("cfmPresets").classList.toggle("hidden", colKey !== "cong");
 
+    // Show numeric comparison filter (>=, >, <, <=, ...) for numeric columns
+    const isNumCol = NUMERIC_FILTER_COLS.has(colKey);
+    $("cfmNumWrap").classList.toggle("hidden", !isNumCol);
+    $("cfmNumQuick").classList.toggle("hidden", !AI_PENALTY_COLS.has(colKey));
+    const existingNum = state.numericFilters[colKey];
+    $("cfmNumOp").value = existingNum?.op || "";
+    $("cfmNumVal").value = existingNum && Number.isFinite(existingNum.val1) ? String(existingNum.val1) : "";
+    $("cfmNumVal2").value = existingNum && Number.isFinite(existingNum.val2) ? String(existingNum.val2) : "";
+    syncNumFilterInputsVisibility();
+
     const existing = state.columnFilters[colKey];
     state.activeFilterDraft = existing ? new Set(existing) : new Set(uniqueVals);
 
@@ -896,12 +993,16 @@
 
     menu.classList.remove("hidden");
     const rect = anchorBtn.getBoundingClientRect();
-    const menuW = 280;
+    const menuW = 312;
     const left = Math.min(Math.max(8, rect.left - menuW + rect.width + 20), window.innerWidth - menuW - 8);
-    const top = Math.min(rect.bottom + 4, window.innerHeight - 380);
+    const top = Math.min(rect.bottom + 4, window.innerHeight - 460);
     menu.style.left = `${left}px`;
     menu.style.top = `${Math.max(8, top)}px`;
-    $("cfmSearch").focus();
+    if (isNumCol && AI_PENALTY_COLS.has(colKey)) {
+      $("cfmNumOp").focus();
+    } else {
+      $("cfmSearch").focus();
+    }
   }
 
   function renderColFilterList() {
@@ -1031,10 +1132,20 @@
     return "b-empty";
   }
 
+  function renderMinuteCell(rawVal, clsName) {
+    const clean = String(rawVal ?? "").trim();
+    if (!clean) return `<span class="muted-text">—</span>`;
+    const num = parseFloat(clean);
+    if (!Number.isFinite(num) || num <= 0) {
+      return `<span class="muted-text">${escapeHtml(clean)}</span>`;
+    }
+    return `<span class="ai-line ${clsName}">${escapeHtml(clean)}p</span>`;
+  }
+
   function renderTable() {
     const tbody = $("tableBody");
     if (state.filteredRows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="11" class="empty-state">Không có dòng nào phù hợp với bộ lọc hiện tại.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="13" class="empty-state">Không có dòng nào phù hợp với bộ lọc hiện tại.</td></tr>`;
       $("chkAll").checked = false;
       return;
     }
@@ -1045,11 +1156,9 @@
         const isOff = ["OFF", "P", "U", "L"].includes(r.cong.toUpperCase());
         const badgeCls = getCongBadgeClass(r.cong);
 
-        const aiParts = [];
-        if (parseFloat(r.aiLate) > 0) aiParts.push(`<div class="ai-line ai-late">Muộn: ${escapeHtml(r.aiLate)}p</div>`);
-        if (parseFloat(r.aiEarly) > 0) aiParts.push(`<div class="ai-line ai-early">Sớm: ${escapeHtml(r.aiEarly)}p</div>`);
-        if (parseFloat(r.penalty) > 0) aiParts.push(`<div class="ai-line ai-total">Phạt: ${escapeHtml(r.penalty)}p</div>`);
-        const aiHtml = aiParts.length ? aiParts.join("") : `<span class="muted-text">—</span>`;
+        const lateHtml = renderMinuteCell(r.aiLate, "ai-late");
+        const earlyHtml = renderMinuteCell(r.aiEarly, "ai-early");
+        const penaltyHtml = renderMinuteCell(r.penalty, "ai-total");
 
         const checkParts = [];
         if (r.check) checkParts.push(`<div>${escapeHtml(r.check)}</div>`);
@@ -1079,7 +1188,9 @@
               <div>${escapeHtml(r.totalHours || "—")}</div>
               <div class="emp-sub">${escapeHtml(r.actCount || "0")} act</div>
             </td>
-            <td class="col-ai">${aiHtml}</td>
+            <td class="col-late">${lateHtml}</td>
+            <td class="col-early">${earlyHtml}</td>
+            <td class="col-penalty">${penaltyHtml}</td>
             <td class="col-cong">
               <select class="inline-cong ${badgeCls}" data-inline-cong="${r.rowNumber}" title="Đổi nhanh trạng thái chấm công">
                 ${congOpts}
@@ -1682,6 +1793,7 @@
       $("filterSearch").value = "";
       state.quickMode = "all";
       state.columnFilters = {};
+      state.numericFilters = {};
       state.sortState = null;
       $("colFilterMenu").classList.add("hidden");
       document.querySelectorAll("#quickChips .chip").forEach((c) => c.classList.toggle("active", c.dataset.mode === "all"));
@@ -1747,23 +1859,80 @@
     $("cfmResetCol").addEventListener("click", () => {
       if (!state.activeFilterCol) return;
       delete state.columnFilters[state.activeFilterCol];
+      delete state.numericFilters[state.activeFilterCol];
       if (state.sortState?.colKey === state.activeFilterCol) state.sortState = null;
       $("colFilterMenu").classList.add("hidden");
       state.activeFilterCol = null;
       applyFilters();
     });
 
-    $("cfmApply").addEventListener("click", () => {
+    const applyColFilterFromPopover = () => {
       if (!state.activeFilterCol) return;
+      const colKey = state.activeFilterCol;
+
+      if (NUMERIC_FILTER_COLS.has(colKey)) {
+        const op = $("cfmNumOp").value;
+        const v1 = parseFloat($("cfmNumVal").value);
+        const v2 = parseFloat($("cfmNumVal2").value);
+        const needsVal1 = op && op !== "empty" && op !== "nonempty";
+        if (!op) {
+          delete state.numericFilters[colKey];
+        } else if (op === "between" && (!Number.isFinite(v1) || !Number.isFinite(v2))) {
+          showToast("Hãy nhập đủ 2 mốc số cho khoảng lọc!", "error");
+          return;
+        } else if (needsVal1 && !Number.isFinite(v1)) {
+          showToast("Hãy nhập giá trị số cần so sánh!", "error");
+          $("cfmNumVal").focus();
+          return;
+        } else {
+          state.numericFilters[colKey] = { op, val1: v1, val2: v2 };
+        }
+      }
+
       const totalUnique = (state._cfmUniqueVals || []).length;
       if (state.activeFilterDraft.size === totalUnique) {
-        delete state.columnFilters[state.activeFilterCol];
+        delete state.columnFilters[colKey];
       } else {
-        state.columnFilters[state.activeFilterCol] = new Set(state.activeFilterDraft);
+        state.columnFilters[colKey] = new Set(state.activeFilterDraft);
       }
       $("colFilterMenu").classList.add("hidden");
       state.activeFilterCol = null;
       applyFilters();
+    };
+
+    $("cfmApply").addEventListener("click", applyColFilterFromPopover);
+
+    $("cfmNumOp").addEventListener("change", () => {
+      syncNumFilterInputsVisibility();
+      if ($("cfmNumOp").value && !$("cfmNumVal").classList.contains("hidden")) {
+        $("cfmNumVal").focus();
+      }
+    });
+
+    [$("cfmNumVal"), $("cfmNumVal2")].forEach((inp) => {
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          applyColFilterFromPopover();
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-num-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!state.activeFilterCol) return;
+        const [op, valStr] = btn.dataset.numPreset.split(":");
+        const colKey = state.activeFilterCol;
+        state.numericFilters[colKey] = {
+          op,
+          val1: valStr !== "" ? parseFloat(valStr) : NaN,
+          val2: NaN,
+        };
+        delete state.columnFilters[colKey];
+        $("colFilterMenu").classList.add("hidden");
+        state.activeFilterCol = null;
+        applyFilters();
+      });
     });
 
     $("cfmPickOff").addEventListener("click", () => {
