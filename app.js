@@ -1246,6 +1246,16 @@
     return `<span class="ai-line ${clsName}">${escapeHtml(clean)}p</span>`;
   }
 
+  function renderEditableMinuteCell(r, fieldKey, clsName, label) {
+    const clean = String(r[fieldKey] ?? "").trim();
+    const inner = renderMinuteCell(clean, clsName);
+    const clearBtn =
+      clean !== ""
+        ? `<button type="button" class="inline-min-clear" data-clear-min="${fieldKey}" data-row="${r.rowNumber}" title="Xóa ô ${label} này">✕</button>`
+        : "";
+    return `<div class="inline-min-wrap"><button type="button" class="inline-min-btn" data-inline-min="${fieldKey}" data-row="${r.rowNumber}" title="Bấm để sửa hoặc xóa ${label}">${inner}</button>${clearBtn}</div>`;
+  }
+
   function renderTable() {
     const tbody = $("tableBody");
     if (state.filteredRows.length === 0) {
@@ -1260,8 +1270,8 @@
         const isOff = ["OFF", "P", "U", "L"].includes(r.cong.toUpperCase());
         const badgeCls = getCongBadgeClass(r.cong);
 
-        const lateHtml = renderMinuteCell(r.aiLate, "ai-late");
-        const earlyHtml = renderMinuteCell(r.aiEarly, "ai-early");
+        const lateHtml = renderEditableMinuteCell(r, "aiLate", "ai-late", "AI check đi muộn");
+        const earlyHtml = renderEditableMinuteCell(r, "aiEarly", "ai-early", "AI check về sớm");
         const penaltyHtml = renderMinuteCell(r.penalty, "ai-total");
 
         const checkParts = [];
@@ -1573,6 +1583,98 @@
       method: "PUT",
       body: JSON.stringify({ values: [[value]] }),
     });
+  }
+
+  async function saveInlineMinuteCell(rowNumber, fieldKey, newValue) {
+    const colIdx = state.colMap[fieldKey];
+    if (colIdx === undefined || colIdx < 0) {
+      throw new Error(`Không tìm thấy cột ${fieldKey} trong sheet.`);
+    }
+    const cleanVal = String(newValue ?? "").trim();
+    const rowObj = state.rows.find((x) => x.rowNumber === rowNumber);
+    if (!rowObj) return;
+
+    await updateSingleCell(rowNumber, colIdx, cleanVal);
+    rowObj[fieldKey] = cleanVal;
+    if (Array.isArray(rowObj.rawValues)) rowObj.rawValues[colIdx] = cleanVal;
+    if (Array.isArray(rowObj.rawFormulas)) rowObj.rawFormulas[colIdx] = cleanVal;
+
+    // Refresh formula-driven penalty column for this single row
+    const penIdx = state.colMap.penalty;
+    if (penIdx >= 0 && state.currentSheet) {
+      try {
+        const penCol = colIndexToLetter(penIdx);
+        const penRange = encodeURIComponent(`'${state.currentSheet.title}'!${penCol}${rowNumber}`);
+        const penRes = await sheetsRequest(`/values/${penRange}?valueRenderOption=FORMATTED_VALUE`);
+        const newPen = String(penRes.values?.[0]?.[0] ?? "").trim();
+        rowObj.penalty = newPen;
+        if (Array.isArray(rowObj.rawValues)) rowObj.rawValues[penIdx] = newPen;
+      } catch (err) {
+        console.warn("Refresh single penalty cell failed:", err);
+      }
+    }
+
+    const colLabel = fieldKey === "aiLate" ? "AI check đi muộn" : "AI check về sớm";
+    showToast(
+      cleanVal === ""
+        ? `Đã xóa ${colLabel} hàng ${rowNumber}`
+        : `Đã cập nhật ${colLabel} hàng ${rowNumber} → ${cleanVal}p`,
+      "success"
+    );
+    applyFilters();
+  }
+
+  function startInlineMinuteEdit(btn) {
+    const rowNum = parseInt(btn.dataset.row, 10);
+    const fieldKey = btn.dataset.inlineMin;
+    const rowObj = state.rows.find((x) => x.rowNumber === rowNum);
+    if (!rowObj) return;
+
+    const wrap = btn.closest(".inline-min-wrap");
+    if (!wrap) return;
+
+    const origVal = String(rowObj[fieldKey] ?? "").trim();
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.inputMode = "decimal";
+    inp.className = "inline-min-input";
+    inp.value = origVal;
+    inp.placeholder = "trống/số";
+    inp.title = "Nhập số phút rồi nhấn Enter để lưu, để trống để xóa, Esc để hủy";
+
+    wrap.innerHTML = "";
+    wrap.appendChild(inp);
+    inp.focus();
+    inp.select();
+
+    let finished = false;
+    const commit = async () => {
+      if (finished) return;
+      finished = true;
+      const nextVal = inp.value.trim();
+      if (nextVal === origVal) {
+        renderTable();
+        return;
+      }
+      inp.disabled = true;
+      try {
+        await saveInlineMinuteCell(rowNum, fieldKey, nextVal);
+      } catch (err) {
+        showToast(`Lỗi cập nhật: ${err.message}`, "error");
+        renderTable();
+      }
+    };
+
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commit();
+      } else if (e.key === "Escape") {
+        finished = true;
+        renderTable();
+      }
+    });
+    inp.addEventListener("blur", commit);
   }
 
   function openEditModal(rowNumber) {
@@ -2149,7 +2251,27 @@
     });
 
     // Table delegations
-    $("tableBody").addEventListener("click", (e) => {
+    $("tableBody").addEventListener("click", async (e) => {
+      const clearMinBtn = e.target.closest("[data-clear-min]");
+      if (clearMinBtn) {
+        const rNum = parseInt(clearMinBtn.dataset.row, 10);
+        const fieldKey = clearMinBtn.dataset.clearMin;
+        clearMinBtn.disabled = true;
+        try {
+          await saveInlineMinuteCell(rNum, fieldKey, "");
+        } catch (err) {
+          showToast(`Lỗi xóa ô: ${err.message}`, "error");
+          renderTable();
+        }
+        return;
+      }
+
+      const inlineMinBtn = e.target.closest("[data-inline-min]");
+      if (inlineMinBtn) {
+        startInlineMinuteEdit(inlineMinBtn);
+        return;
+      }
+
       const editBtn = e.target.closest("[data-edit-row]");
       if (editBtn) {
         openEditModal(parseInt(editBtn.dataset.editRow, 10));

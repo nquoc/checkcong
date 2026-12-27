@@ -856,6 +856,65 @@ th.th-filtered .th-inner > span {
 .ai-early { color: var(--amber); font-weight: 600; }
 .ai-total { font-weight: 700; color: var(--text); }
 
+.inline-min-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.inline-min-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 6px;
+  padding: 2px 6px;
+  cursor: pointer;
+  font: inherit;
+  min-width: 36px;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.inline-min-btn:hover {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.inline-min-clear {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.12s, color 0.12s, background 0.12s;
+}
+
+tr:hover .inline-min-clear,
+.inline-min-clear:focus {
+  opacity: 1;
+}
+
+.inline-min-clear:hover {
+  color: var(--rose);
+  background: var(--rose-soft);
+}
+
+.inline-min-input {
+  width: 64px;
+  padding: 3px 6px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+
 .action-btns { display: flex; gap: 4px; }
 .btn-icon {
   border: 1px solid var(--border);
