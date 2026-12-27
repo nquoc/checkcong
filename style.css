@@ -556,9 +556,9 @@ tbody tr.row-is-off { background: var(--row-off); }
 .col-late,
 .col-early,
 .col-penalty {
-  min-width: 84px;
-  max-width: 118px;
-  text-align: right;
+  min-width: 96px;
+  max-width: 124px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -567,7 +567,8 @@ thead th.col-early .th-inner > span,
 thead th.col-penalty .th-inner > span {
   white-space: normal;
   line-height: 1.2;
-  text-align: left;
+  text-align: center;
+  flex: 1 1 auto;
 }
 .col-cong { min-width: 88px; }
 .col-note { min-width: 160px; max-width: 280px; }

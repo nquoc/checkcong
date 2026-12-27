@@ -311,7 +311,7 @@
         setAuthBadge("Chưa cấu hình Service Account", "err");
         $("sheetTitleBadge").textContent = "Chưa kết nối";
         $("tableBody").innerHTML =
-          '<tr><td colspan="10" class="empty-cell">Chưa có cấu hình Google Sheets / Service Account. Hãy bấm <strong>⚙ Cài đặt</strong> để nhập Spreadsheet ID, API URL hoặc Service Account JSON.</td></tr>';
+          '<tr><td colspan="13" class="empty-cell">Chưa có cấu hình Google Sheets / Service Account. Hãy bấm <strong>⚙ Cài đặt</strong> để nhập Spreadsheet ID, API URL hoặc Service Account JSON.</td></tr>';
         $("sSpreadsheetId").value = state.spreadsheetId || "";
         $("sApiUrl").value = state.apiUrl || "";
         $("sSaJson").value = state.serviceAccount ? JSON.stringify(state.serviceAccount, null, 2) : "";
